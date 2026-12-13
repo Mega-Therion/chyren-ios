@@ -85,6 +85,16 @@ public enum VoiceStageDeadline: String, CaseIterable, Sendable {
     }
 }
 
+public enum AvatarVideoBudget {
+    public static let maximumQueuedClips = 3
+    public static let maximumQueuedBytes = 24 * 1024 * 1024
+
+    public static func canQueue(clipCount: Int, queuedBytes: Int, newClipBytes: Int) -> Bool {
+        guard clipCount >= 0, queuedBytes >= 0, newClipBytes > 0 else { return false }
+        guard clipCount < maximumQueuedClips, queuedBytes <= maximumQueuedBytes else { return false }
+        return newClipBytes <= maximumQueuedBytes - queuedBytes
+    }
+}
 public enum AvatarFallbackPolicy {
     public enum Surface: Equatable, Sendable { case idleLoop, canonicalPortrait, speechVideo }
 
