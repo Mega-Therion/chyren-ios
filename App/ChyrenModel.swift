@@ -292,7 +292,6 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             errorMessage = "This conversation is locally blocked on this iPhone. Unblock it or start a new conversation to continue."
             return
         }
-        let conversationID = activeConversationID
         lastAssistantText = ""
         if !gatewayConnected {
             conversations.append(role: "user", text: clean, to: conversationID)
@@ -1204,7 +1203,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         outboxReconnectTask?.cancel()
         outboxReconnectTask = nil
         gateway.forgetDevice()
-        gateway.baseURLString = ""
+        ProtectedLocalStore.shared.removeData(forKey: "chyren.gateway.url")
         gatewayConnected = false
         gatewayLabel = "Not paired"
         pendingOutboxCount = 0
