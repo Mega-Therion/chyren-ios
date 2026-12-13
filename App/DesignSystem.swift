@@ -18,8 +18,7 @@ enum ChyrenTheme {
     static func stateColor(_ state: AvatarState) -> Color {
         switch state {
         case .listening: return cyan
-        case .thinking: return gold
-        case .speaking: return gold
+        case .thinking, .speaking: return gold
         case .paused: return muted
         case .offline: return danger
         }
@@ -44,7 +43,7 @@ struct Eyebrow: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+            .font(.custom("Geist", size: 10, relativeTo: .caption2).weight(.semibold))
             .tracking(2.1)
             .foregroundStyle(color)
     }
