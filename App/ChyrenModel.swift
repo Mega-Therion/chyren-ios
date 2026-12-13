@@ -38,6 +38,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     @Published var isDrainingOutbox = false
     private var outboxReconnectTask: Task<Void, Never>?
+    private var isRefreshingConnection = false
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
     private var player: AVAudioPlayer?
@@ -78,6 +79,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func refreshConnection() async {
+        guard !isRefreshingConnection else { return }
+        isRefreshingConnection = true
+        defer { isRefreshingConnection = false }
         do {
             let health = try await gateway.health()
             guard health.ok else { throw GatewayClientError.http(503, "Gateway health check failed.") }
