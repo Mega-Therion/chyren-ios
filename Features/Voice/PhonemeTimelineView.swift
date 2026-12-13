@@ -1,5 +1,4 @@
 import SwiftUI
-import ChyrenCore
 
 struct PhonemeTimelineView: View {
     let spans: [SpeechSpan]
