@@ -70,8 +70,10 @@ final class ConversationStore: ObservableObject {
         try? fileStore.saveString(id, forKey: activeKey)
     }
 
-    func append(role: String, text: String, to id: String) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    @discardableResult
+    func append(role: String, text: String, to id: String) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let previous = conversations
         if let index = conversations.firstIndex(where: { $0.id == id }) {
             conversations[index].messages.append(ConversationMessage(role: role, text: text))
             conversations[index].updatedAt = .now
@@ -85,7 +87,11 @@ final class ConversationStore: ObservableObject {
             conversations.insert(item, at: 0)
         }
         conversations.sort { $0.updatedAt > $1.updatedAt }
-        persist()
+        guard persist() else {
+            conversations = previous
+            return false
+        }
+        return true
     }
 
     func delete(_ id: String) {
@@ -165,13 +171,17 @@ final class ConversationStore: ObservableObject {
         return try fileStore.writeTemporaryFile(Data(lines.joined(separator: "\n").utf8), fileName: "chyren-data-export.txt")
     }
 
-    private func persist() {
+    private func persist() -> Bool {
         guard !conversations.isEmpty else {
-            fileStore.removeData(forKey: key)
-            return
+            return fileStore.removeData(forKey: key)
         }
-        guard let data = try? JSONEncoder().encode(conversations) else { return }
-        try? fileStore.saveData(data, forKey: key)
+        guard let data = try? JSONEncoder().encode(conversations) else { return false }
+        do {
+            try fileStore.saveData(data, forKey: key)
+            return true
+        } catch {
+            return false
+        }
     }
 }
 
