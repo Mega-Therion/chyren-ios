@@ -27,8 +27,8 @@ struct ChyrenApp: App {
             .environmentObject(model)
             .preferredColorScheme(.dark)
             .task {
-                model.startOutboxReconnectMonitor()
                 await model.refreshConnection()
+                model.startOutboxReconnectMonitor()
             }
             .onAppear {
                 if biometricLockEnabled { authenticate() } else { isUnlocked = true }
