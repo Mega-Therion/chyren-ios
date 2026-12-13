@@ -46,29 +46,46 @@ private struct PlayerLayerView: UIViewRepresentable {
 }
 
 struct AvatarVideoView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var loop = AvatarVideoLoop()
+
+    private var canonicalPortrait: some View {
+        Group {
+            if let url = Bundle.main.url(
+                forResource: "Portrait_subject_looking_at_camera_33a59cd1_2K",
+                withExtension: "jpg",
+                subdirectory: "canonical"
+            ), let image = UIImage(contentsOfFile: url.path) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ChyrenTheme.void
+            }
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                if let player = loop.player {
+                if reduceMotion {
+                    canonicalPortrait
+                } else if let player = loop.player {
                     PlayerLayerView(player: player)
-                } else if let url = Bundle.main.url(
-                    forResource: "Portrait_subject_looking_at_camera_33a59cd1_2K",
-                    withExtension: "jpg",
-                    subdirectory: "canonical"
-                ), let image = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
                 } else {
-                    ChyrenTheme.void
+                    canonicalPortrait
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
-            .onAppear { loop.play() }
+            .onAppear {
+                if !reduceMotion { loop.play() }
+            }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced { loop.pause() } else { loop.play() }
+            }
             .onDisappear { loop.pause() }
         }
+        .accessibilityHidden(true)
     }
 }
