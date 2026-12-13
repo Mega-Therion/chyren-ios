@@ -103,8 +103,8 @@ final class ConversationStore: ObservableObject {
         UserDefaults.standard.removeObject(forKey: key)
     }
 
-    func exportURL(memoryEntries: [LocalMemoryEntry] = []) throws -> URL {
-        let payload = ChyrenExportPayload(exportedAt: .now, conversations: conversations, memoryEntries: memoryEntries)
+    func exportURL(memoryEntries: [LocalMemoryEntry] = [], pendingOutbox: [OutboxMessage] = []) throws -> URL {
+        let payload = ChyrenExportPayload(exportedAt: .now, conversations: conversations, memoryEntries: memoryEntries, pendingOutbox: pendingOutbox)
         let data = try JSONEncoder.pretty.encode(payload)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-data-export.json")
         try data.write(to: url, options: .atomic)
@@ -125,6 +125,7 @@ private struct ChyrenExportPayload: Codable {
     let exportedAt: Date
     let conversations: [LocalConversation]
     let memoryEntries: [LocalMemoryEntry]
+    let pendingOutbox: [OutboxMessage]
 }
 
 private extension JSONEncoder {
