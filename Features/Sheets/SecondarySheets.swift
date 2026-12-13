@@ -514,7 +514,7 @@ struct SettingsSheet: View {
     }
 
     private var localDataSection: some View {
-        Section("Local data") {
+        Section {
             Toggle("Enable local memory", isOn: memoryBinding)
             Button {
                 exportURL = model.exportDataURL()
@@ -528,6 +528,8 @@ struct SettingsSheet: View {
             }
             Button("Delete saved memory", role: .destructive) { showDeleteMemory = true }
             Button("Clear chat history", role: .destructive) { showDeleteHistory = true }
+        } header: {
+            Text("Local data")
         } footer: {
             Text("Saved memory is local and opt-in. Chat history is a separate local cache. Neither action erases the gateway's server-side ledger.")
         }
