@@ -86,6 +86,53 @@ final class ProtectedLocalStoreTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["other-app-cache.dat"])
     }
 
+    func testCompleteLocalDataPurgeClearsStoresCacheOutboxAndTemporaryMedia() throws {
+        let suiteName = "ProtectedLocalStoreTests.FullPurge.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let stores = root.appendingPathComponent("PrivateData", isDirectory: true)
+        let temps = root.appendingPathComponent("tmp", isDirectory: true)
+        try FileManager.default.createDirectory(at: temps, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ProtectedLocalStore(directoryURL: stores, defaults: defaults)
+        for key in ChyrenLocalDataPurger.protectedStoreKeys {
+            try store.saveData(Data("sensitive".utf8), forKey: key)
+        }
+        // Legacy values must be removed as well as any migrated protected files.
+        defaults.set(Data("legacy transcript".utf8), forKey: "chyren.local.conversations.v1")
+        defaults.set("https://legacy.invalid", forKey: "chyren.gateway.url")
+
+        let media = [
+            "chyren-input-1.m4a",
+            "chyren-speech-2.mp4",
+            "chyren-data-export.json"
+        ]
+        for name in media { try Data("private".utf8).write(to: temps.appendingPathComponent(name)) }
+        let unrelated = temps.appendingPathComponent("do-not-delete.bin")
+        try Data("keep".utf8).write(to: unrelated)
+        var cacheWasCleared = false
+
+        let removed = try ChyrenLocalDataPurger.purge(
+            fileStore: store,
+            temporaryDirectory: temps,
+            fileManager: .default,
+            clearCaches: { cacheWasCleared = true }
+        )
+
+        XCTAssertTrue(cacheWasCleared)
+        XCTAssertEqual(Set(removed.map(\.lastPathComponent)), Set(media))
+        for key in ChyrenLocalDataPurger.protectedStoreKeys {
+            XCTAssertNil(store.loadData(forKey: key), "protected key remains: \(key)")
+            XCTAssertNil(defaults.data(forKey: key), "legacy data remains: \(key)")
+            XCTAssertNil(defaults.string(forKey: key), "legacy string remains: \(key)")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: temps.path), ["do-not-delete.bin"])
+    }
+
     func testRepeatedMemoryOptOutRemainsPurgeInstruction() {
         for enabled in [true, false, false, true, false] {
             XCTAssertEqual(LocalMemoryConsentPolicy.mustPurgeExistingEntries(newValue: enabled), !enabled)
