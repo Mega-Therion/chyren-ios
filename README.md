@@ -27,7 +27,7 @@ Run the canonical portrait app-icon generator before opening/building the Xcode 
 2. Open Chyren iOS → Settings → enter the gateway URL and one-time code → Pair with Chyren.
 3. The device token is stored in the iOS Keychain. Provider credentials remain on the gateway.
 
-The default gateway URL is `https://mega.tail66dca4.ts.net`. Change it in Settings if your deployment uses another HTTPS endpoint. HTTP is accepted only for localhost development.
+No gateway address is preconfigured. Enter the HTTPS URL of a gateway you control in Settings before pairing. The app intentionally does not ship with the developer's private Tailscale hostname. HTTP is accepted only for localhost development.
 
 ## Voice flow
 
