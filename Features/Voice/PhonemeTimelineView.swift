@@ -25,12 +25,16 @@ struct PhonemeTimelineView: View {
                     }
                 }
                 GeometryReader { proxy in
+                    let step = max(1, Int(ceil(Double(spans.count) / 48.0)))
+                    let displayIndices = Array(Swift.stride(from: 0, to: spans.count, by: step))
                     HStack(spacing: 2) {
-                        ForEach(Array(spans.prefix(48).enumerated()), id: \.element.id) { index, span in
+                        ForEach(displayIndices, id: \.self) { index in
+                            let span = spans[index]
+                            let isActive = activeIndex.map { $0 >= index && $0 < min(index + step, spans.count) } ?? false
                             Capsule()
-                                .fill(color(for: span.mouth).opacity(index == activeIndex ? 1 : 0.42))
-                                .frame(width: max(3, proxy.size.width / CGFloat(min(spans.count, 48)) - 2))
-                                .frame(maxHeight: index == activeIndex ? 15 : 8, alignment: .center)
+                                .fill(color(for: span.mouth).opacity(isActive ? 1 : 0.42))
+                                .frame(width: max(3, proxy.size.width / CGFloat(displayIndices.count) - 2))
+                                .frame(maxHeight: isActive ? 15 : 8, alignment: .center)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
