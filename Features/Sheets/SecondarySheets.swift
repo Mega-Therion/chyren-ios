@@ -282,7 +282,7 @@ struct PrivacyPermissionsSheet: View {
                     Label("Voice and chat are sent to your paired gateway for processing.", systemImage: "network")
                     Label("Saved memory notes stay on this device.", systemImage: "iphone")
                     Label("Deleting local data does not erase the gateway's separate ledger.", systemImage: "exclamationmark.shield")
-                    Link("Privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/safa/blk3131-avatar-first-ios/docs/PRIVACY.md")!)
+                    Link("Privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")!)
                 }
             }
             .navigationTitle("Privacy & Permissions")
@@ -532,7 +532,7 @@ struct SettingsSheet: View {
                 }
 
                 Section("Support & privacy") {
-                    ExternalLinkRow(title: "Privacy policy", subtitle: "Data flow, retention and deletion boundaries", systemImage: "hand.raised", url: "https://github.com/Mega-Therion/chyren-ios/blob/safa/blk3131-avatar-first-ios/docs/PRIVACY.md")
+                    ExternalLinkRow(title: "Privacy policy", subtitle: "Data flow, retention and deletion boundaries", systemImage: "hand.raised", url: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")
                     ExternalLinkRow(title: "Support", subtitle: "Report a client issue", systemImage: "questionmark.circle", url: "https://github.com/Mega-Therion/chyren-ios/issues")
                 }
 
@@ -564,7 +564,7 @@ struct SettingsSheet: View {
                 Button("Forget device", role: .destructive) { model.forgetDevice() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This removes the device token from this iPhone. You can pair it again later.")
+                Text("This removes the paired-device token and permanently clears all unsent messages in the local outbox. Your saved local chat history remains. You can pair again later.")
             }
             .confirmationDialog("Delete all saved memory?", isPresented: $showDeleteMemory, titleVisibility: .visible) {
                 Button("Delete saved memory", role: .destructive) { model.deleteSavedMemory() }
@@ -573,6 +573,8 @@ struct SettingsSheet: View {
             .confirmationDialog("Clear local chat history?", isPresented: $showDeleteHistory, titleVisibility: .visible) {
                 Button("Clear chat history", role: .destructive) { model.deleteChatHistory() }
                 Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This also permanently clears all unsent typed messages in the local outbox. It does not delete the gateway’s separate server-side conversation ledger.")
             }
         }
     }
