@@ -32,21 +32,42 @@ private final class PlayerSurface: UIView {
 
 private struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    let onFirstFrame: () -> Void
+
+    final class Coordinator {
+        var onFirstFrame: () -> Void
+        var observation: NSKeyValueObservation?
+        init(onFirstFrame: @escaping () -> Void) { self.onFirstFrame = onFirstFrame }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onFirstFrame: onFirstFrame) }
 
     func makeUIView(context: Context) -> PlayerSurface {
         let view = PlayerSurface()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspectFill
+        let coordinator = context.coordinator
+        coordinator.observation = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { layer, _ in
+            guard layer.isReadyForDisplay else { return }
+            DispatchQueue.main.async { coordinator.onFirstFrame() }
+        }
         return view
     }
 
     func updateUIView(_ view: PlayerSurface, context: Context) {
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspectFill
+        context.coordinator.onFirstFrame = onFirstFrame
+    }
+
+    static func dismantleUIView(_ view: PlayerSurface, coordinator: Coordinator) {
+        coordinator.observation = nil
+        view.playerLayer.player = nil
     }
 }
 
 struct AvatarVideoView: View {
+    @EnvironmentObject private var model: ChyrenModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var loop = AvatarVideoLoop()
 
@@ -69,24 +90,32 @@ struct AvatarVideoView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                if reduceMotion {
+                if let speechPlayer = model.speechVideoPlayer {
+                    PlayerLayerView(player: speechPlayer, onFirstFrame: model.markAvatarFirstFrame)
+                } else if reduceMotion || model.forcePortraitFallback {
                     canonicalPortrait
-                } else if let player = loop.player {
-                    PlayerLayerView(player: player)
+                } else if let idlePlayer = loop.player {
+                    PlayerLayerView(player: idlePlayer, onFirstFrame: {})
                 } else {
                     canonicalPortrait
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
-            .onAppear {
-                if !reduceMotion { loop.play() }
-            }
-            .onChange(of: reduceMotion) { _, reduced in
-                if reduced { loop.pause() } else { loop.play() }
-            }
+            .onAppear { updateIdleLoop() }
+            .onChange(of: reduceMotion) { _, _ in updateIdleLoop() }
+            .onChange(of: model.speechVideoPlayer != nil) { _, _ in updateIdleLoop() }
+            .onChange(of: model.forcePortraitFallback) { _, _ in updateIdleLoop() }
             .onDisappear { loop.pause() }
         }
         .accessibilityHidden(true)
+    }
+
+    private func updateIdleLoop() {
+        if reduceMotion || model.forcePortraitFallback || model.speechVideoPlayer != nil {
+            loop.pause()
+        } else {
+            loop.play()
+        }
     }
 }
