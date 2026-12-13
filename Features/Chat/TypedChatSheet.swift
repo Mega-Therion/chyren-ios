@@ -1,50 +1,215 @@
 import SwiftUI
 
-struct TypedChatSheet: View {
+struct ChatHomeSheet: View {
     @ObservedObject var model: ChyrenModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var message = ""
-    @FocusState private var focused: Bool
+    @ObservedObject var conversations: ConversationStore
+    let onOpenChat: (String?) -> Void
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Eyebrow(text: "TEXT FALLBACK", color: ChyrenTheme.cyan)
-                Text("Speak with Chyren in text when voice is unavailable or you prefer typing.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                TextField("Write a message…", text: $message, axis: .vertical)
-                    .lineLimit(4...8)
-                    .padding(14)
-                    .background(ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-                    .focused($focused)
-                Button {
-                    let outgoing = message
-                    message = ""
-                    model.sendText(outgoing)
-                    dismiss()
-                } label: {
-                    Label("Send to Chyren", systemImage: "arrow.up.circle.fill")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
+            List {
+                Section("Start") {
+                    Button {
+                        model.newConversation()
+                        onOpenChat(nil)
+                    } label: {
+                        Label("New conversation", systemImage: "plus.bubble")
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(ChyrenTheme.gold)
-                .foregroundStyle(ChyrenTheme.void)
-                .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isBusy)
-                if let error = model.errorMessage {
-                    Text(error).font(.footnote).foregroundStyle(ChyrenTheme.danger)
+                Section("Prompts") {
+                    promptRow("Outline a decision", prompt: "Help me outline a decision. Clarify the goal, options, constraints, and trade-offs.")
+                    promptRow("Review saved memory", prompt: "Review my saved local memory and help me identify the most relevant context.")
+                    promptRow("Summarize notes", prompt: "Help me summarize the notes I provide into clear points and next actions.")
                 }
-                Spacer()
+                Section("Recent conversations") {
+                    if conversations.conversations.isEmpty {
+                        ContentUnavailableView("No chat history yet", systemImage: "text.bubble")
+                    } else {
+                        ForEach(conversations.conversations.prefix(8)) { conversation in
+                            Button {
+                                model.selectConversation(conversation.id)
+                                onOpenChat(nil)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(conversation.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text(conversation.messages.last?.text ?? "No messages yet")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                    Text(conversation.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                                        .font(.caption2)
+                                        .foregroundStyle(ChyrenTheme.muted)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
-            .padding(20)
-            .navigationTitle("Text Chyren")
+            .navigationTitle("Chat with Chyren")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func promptRow(_ title: String, prompt: String) -> some View {
+        Button {
+            model.newConversation()
+            onOpenChat(prompt)
+        } label: {
+            Label(title, systemImage: "sparkle")
+        }
+    }
+}
+
+struct TypedChatSheet: View {
+    @ObservedObject var model: ChyrenModel
+    @ObservedObject var conversations: ConversationStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var message: String
+    @FocusState private var focused: Bool
+
+    init(model: ChyrenModel, initialPrompt: String? = nil) {
+        self.model = model
+        self.conversations = model.conversations
+        _message = State(initialValue: initialPrompt ?? "")
+    }
+
+    private var activeConversation: LocalConversation? {
+        conversations.conversations.first(where: { $0.id == model.activeConversationID })
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                if let activeConversation, !activeConversation.messages.isEmpty {
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            ForEach(activeConversation.messages) { item in
+                                ChatMessageBubble(message: item)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Eyebrow(text: "TEXT FALLBACK", color: ChyrenTheme.cyan)
+                        Text("Speak with Chyren in text when voice is unavailable or you prefer typing.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text("Your conversation stays in the local chat history. Save any reply to the separate memory ledger only when you choose.")
+                            .font(.footnote)
+                            .foregroundStyle(ChyrenTheme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .background(ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(ChyrenTheme.line, lineWidth: 1))
+                    .padding(.horizontal, 16)
+                    Spacer(minLength: 0)
+                }
+
+                if !model.lastAssistantText.isEmpty {
+                    HStack {
+                        if model.memoryEnabled {
+                            Button(action: model.saveLastAssistantToMemory) {
+                                Label("Save last reply to memory", systemImage: "bookmark")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(ChyrenTheme.gold)
+                        } else {
+                            Button {
+                                model.activeSheet = .privacy
+                            } label: {
+                                Label("Enable memory to save", systemImage: "bookmark")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(ChyrenTheme.muted)
+                        }
+                        Spacer()
+                        if model.isBusy {
+                            Button("Stop", action: model.interrupt)
+                                .font(.caption.weight(.semibold))
+                                .tint(ChyrenTheme.danger)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+
+                if let error = model.errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(ChyrenTheme.danger)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                }
+
+                HStack(alignment: .bottom, spacing: 10) {
+                    TextField("Write a message…", text: $message, axis: .vertical)
+                        .lineLimit(2...6)
+                        .padding(12)
+                        .background(ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(ChyrenTheme.line, lineWidth: 1))
+                        .focused($focused)
+                    Button {
+                        let outgoing = message.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !outgoing.isEmpty else { return }
+                        message = ""
+                        model.sendText(outgoing)
+                        focused = false
+                    } label: {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(ChyrenTheme.void)
+                            .frame(width: 44, height: 44)
+                            .background(ChyrenTheme.gold, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isBusy)
+                    .accessibilityLabel("Send message")
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+            }
+            .background(ChyrenTheme.void)
+            .navigationTitle("Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("New") { model.newConversation(); message = "" }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
+            .onAppear { focused = true }
         }
+    }
+}
+
+private struct ChatMessageBubble: View {
+    let message: ConversationMessage
+
+    private var isUser: Bool { message.role == "user" }
+
+    var body: some View {
+        HStack {
+            if isUser { Spacer(minLength: 38) }
+            Text(message.text)
+                .font(.body)
+                .foregroundStyle(isUser ? ChyrenTheme.void : ChyrenTheme.ink)
+                .textSelection(.enabled)
+                .padding(13)
+                .background(isUser ? ChyrenTheme.gold : ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(isUser ? ChyrenTheme.gold : ChyrenTheme.line, lineWidth: 1))
+            if !isUser { Spacer(minLength: 38) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(isUser ? "You" : "Chyren"): \(message.text)")
     }
 }
