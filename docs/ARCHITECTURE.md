@@ -39,7 +39,7 @@ The app does not call an invented endpoint for remote deletion or reporting.
 
 - `swift test` runs the platform-independent core tests on Linux or macOS.
 - `xcodebuild -project Chyren.xcodeproj -scheme Chyren -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` builds the iOS target on macOS.
-- The Xcode target generates its 1024×1024 app icon from the canonical portrait before asset compilation.
+- The build pre-step generates the 1024×1024 app icon from the canonical portrait before asset compilation; the CI workflow runs this pre-step automatically.
 - GitHub Actions runs both test/build jobs for pull requests and pushes.
 
 ## Explicit boundaries
