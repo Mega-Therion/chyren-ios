@@ -27,7 +27,7 @@ guard let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
 
 let size = 1024
 let colorSpace = CGColorSpaceCreateDeviceRGB()
-let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)
 guard let context = CGContext(
     data: nil,
     width: size,
