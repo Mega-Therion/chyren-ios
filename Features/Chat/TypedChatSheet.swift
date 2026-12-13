@@ -114,6 +114,23 @@ struct TypedChatSheet: View {
                     Spacer(minLength: 0)
                 }
 
+                if model.isBusy {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .tint(ChyrenTheme.gold)
+                        Text(model.state == .speaking ? "Chyren is speaking…" : "Chyren is thinking…")
+                            .font(.footnote)
+                            .foregroundStyle(ChyrenTheme.muted)
+                        Spacer()
+                        Button("Stop", action: model.interrupt)
+                            .font(.caption.weight(.semibold))
+                            .tint(ChyrenTheme.danger)
+                    }
+                    .padding(.horizontal, 16)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(model.state == .speaking ? "Chyren is speaking. Stop response." : "Chyren is thinking. Stop response.")
+                }
+
                 if !model.lastAssistantText.isEmpty {
                     HStack {
                         if model.memoryEnabled {
@@ -133,14 +150,20 @@ struct TypedChatSheet: View {
                             .buttonStyle(.bordered)
                             .tint(ChyrenTheme.muted)
                         }
-                        Spacer()
-                        if model.isBusy {
-                            Button("Stop", action: model.interrupt)
-                                .font(.caption.weight(.semibold))
-                                .tint(ChyrenTheme.danger)
-                        }
                     }
                     .padding(.horizontal, 16)
+                }
+
+                if model.pendingOutboxCount > 0 && !model.gatewayConnected {
+                    Label(
+                        "\(model.pendingOutboxCount) message(s) saved on this iPhone; waiting for the paired gateway.",
+                        systemImage: "tray.full"
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(ChyrenTheme.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .accessibilityElement(children: .combine)
                 }
 
                 if let error = model.errorMessage {
@@ -172,7 +195,7 @@ struct TypedChatSheet: View {
                             .background(ChyrenTheme.gold, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isBusy)
+                    .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isBusy || model.isRecording)
                     .accessibilityLabel("Send message")
                 }
                 .padding(.horizontal, 16)
