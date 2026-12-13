@@ -17,8 +17,9 @@ public final class ProtectedLocalStore {
     ) {
         self.defaults = defaults
         self.fileManager = fileManager
-        self.directoryURL = directoryURL ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)
-            .first!.appendingPathComponent("Chyren/PrivateData", isDirectory: true)
+        let supportRoot = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fileManager.temporaryDirectory
+        self.directoryURL = directoryURL ?? supportRoot.appendingPathComponent("Chyren/PrivateData", isDirectory: true)
     }
 
     public func loadData(forKey key: String) -> Data? {
@@ -75,8 +76,17 @@ public final class ProtectedLocalStore {
         try? fileManager.removeItem(at: directoryURL)
     }
 
-    public func writeTemporaryFile(_ data: Data, fileName: String) throws -> URL {
+    /// Creates an empty, protected file for APIs such as AVAudioRecorder that write
+    /// directly to a destination URL.
+    public func makeProtectedTemporaryFileURL(fileName: String) throws -> URL {
         let url = fileManager.temporaryDirectory.appendingPathComponent(fileName)
+        try atomicWrite(Data(), to: url)
+        try applyProtection(to: url)
+        return url
+    }
+
+    public func writeTemporaryFile(_ data: Data, fileName: String) throws -> URL {
+        let url = try makeProtectedTemporaryFileURL(fileName: fileName)
         try atomicWrite(data, to: url)
         try applyProtection(to: url)
         return url
