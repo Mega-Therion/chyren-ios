@@ -297,8 +297,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         defer { isDrainingOutbox = false }
 
         for item in outboxStore.pending {
+            guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
             do {
                 let reply = try await gateway.chat(item.text, threadId: item.conversationID)
+                guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
                 let answer = reply.spokenText
                 guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
                 conversations.append(role: "assistant", text: answer, to: item.conversationID)
