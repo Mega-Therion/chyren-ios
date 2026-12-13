@@ -55,6 +55,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var activeSpeechOperationID: UUID?
 
     var activeConversationID: String { conversations.ensureActiveConversationID() }
+    var canRetryOutbox: Bool {
+        guard gatewayConnected, let first = outboxStore.pending.first else { return false }
+        return first.gatewayBaseURL == gateway.baseURLString
+    }
     var activeSpan: SpeechSpan? {
         guard let index = activeSpanIndex, spans.indices.contains(index) else { return nil }
         return spans[index]
