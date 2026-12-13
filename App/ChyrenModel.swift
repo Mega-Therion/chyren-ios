@@ -340,7 +340,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             try Task.checkCancellation()
             guard operationGate.accepts(operationID) else { return }
             markLatency(.gatewayReply, turnID: operationID)
-            if reply.isSafetyBlocked {
+            if reply.shouldWithholdForSafety {
                 errorMessage = reply.safety?.reason ?? "The gateway safety filter withheld this response."
                 captionText = "The gateway withheld a response. You can report it from the conversation."
                 transitionVoice(to: .error)
@@ -378,7 +378,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             try Task.checkCancellation()
             guard operationGate.accepts(operationID) else { return }
             markLatency(.gatewayReply, turnID: operationID)
-            if reply.isSafetyBlocked {
+            if reply.shouldWithholdForSafety {
                 errorMessage = reply.safety?.reason ?? "The gateway safety filter withheld this response."
                 captionText = "The gateway withheld a response. You can report it from the conversation."
                 transitionVoice(to: .error)
