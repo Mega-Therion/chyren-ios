@@ -65,12 +65,27 @@ struct AvatarView: View {
                                 .font(.caption.weight(.semibold))
                         }
                         .padding(.horizontal, 20)
-                    } else if model.pendingOutboxCount > 0 && model.state == .offline {
-                        Button("\(model.pendingOutboxCount) message(s) waiting · View outbox") {
-                            model.activeSheet = .outbox
+                    } else if model.state == .offline {
+                        VStack(spacing: 8) {
+                            Text(model.gatewayLabel)
+                                .font(.caption)
+                                .foregroundStyle(ChyrenTheme.muted)
+                            HStack(spacing: 16) {
+                                if model.gateway.isPaired {
+                                    Button("Retry connection") {
+                                        Task { await model.refreshConnection() }
+                                    }
+                                } else {
+                                    Button("Pair device") { model.activeSheet = .settings }
+                                }
+                                Button("Type instead") { model.activeSheet = .typed }
+                                if model.pendingOutboxCount > 0 {
+                                    Button("Outbox · \(model.pendingOutboxCount)") { model.activeSheet = .outbox }
+                                        .foregroundStyle(ChyrenTheme.warning)
+                                }
+                            }
+                            .font(.caption.weight(.semibold))
                         }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(ChyrenTheme.warning)
                     }
 
                     controls
