@@ -14,7 +14,7 @@ private struct SpeechAudioSegment {
 }
 
 @MainActor
-final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
+final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAudioRecorderDelegate {
     @Published var state: AvatarState
     @Published var isRecording = false
     @Published var gatewayConnected = false
@@ -138,8 +138,9 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
                 ]
                 let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+                newRecorder.delegate = self
                 newRecorder.prepareToRecord()
-                guard newRecorder.record() else { throw GatewayClientError.http(0, "The microphone could not start recording.") }
+                guard newRecorder.record(forDuration: 90) else { throw GatewayClientError.http(0, "The microphone could not start recording.") }
                 recorder = newRecorder
                 recordingURL = url
                 isRecording = true
@@ -156,9 +157,11 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func endPushToTalk() {
         pushToTalkHeld = false
         guard isRecording else { return }
-        recorder?.stop()
-        recorder = nil
         isRecording = false
+        let completedRecorder = recorder
+        recorder = nil
+        completedRecorder?.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         guard let url = recordingURL else {
             state = .paused
             return
@@ -251,6 +254,9 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
             ))
             captionText = firstClip.text.isEmpty ? firstChunk : firstClip.text
             speechSynthesisFinished = chunks.count == 1
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
+            try audioSession.setActive(true)
             try startNextSpeechSegment()
             ensurePlaybackTimer()
 
@@ -348,7 +354,9 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
         currentSpeechSegment = 0
         playbackOffsetMs = 0
         speechSynthesisFinished = true
+        speechSynthesisTask = nil
         activeSpanIndex = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         state = gatewayConnected ? .paused : .offline
     }
 
@@ -374,6 +382,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
         playbackOffsetMs = 0
         speechSynthesisFinished = false
         spans = []
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         activeSpanIndex = nil
         state = gatewayConnected ? .paused : .offline
         captionText = "Paused. Tap and hold to speak when you're ready."
@@ -392,6 +401,21 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
             AVAudioSession.sharedInstance().requestRecordPermission { granted in
                 continuation.resume(returning: granted)
             }
+        }
+    }
+
+    func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        guard isRecording else { return }
+        if flag {
+            endPushToTalk()
+        } else {
+            isRecording = false
+            self.recorder = nil
+            if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
+            recordingURL = nil
+            pushToTalkHeld = false
+            errorMessage = "The microphone recording did not finish successfully."
+            state = .offline
         }
     }
 
