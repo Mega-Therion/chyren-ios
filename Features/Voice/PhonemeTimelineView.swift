@@ -20,7 +20,7 @@ struct PhonemeTimelineView: View {
                     Spacer()
                     if let activeIndex, spans.indices.contains(activeIndex) {
                         Text("\(spans[activeIndex].phoneme) · \(spans[activeIndex].mouth.uppercased())")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(.custom("Geist", size: 10, relativeTo: .caption))
                             .foregroundStyle(ChyrenTheme.gold)
                     }
                 }
@@ -38,18 +38,27 @@ struct PhonemeTimelineView: View {
                 .frame(height: 16)
                 HStack {
                     Text(activeIndex.flatMap { spans.indices.contains($0) ? spans[$0].word : nil } ?? "Audio timeline")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.custom("Geist", size: 12, relativeTo: .caption))
                         .foregroundStyle(ChyrenTheme.ink)
                         .lineLimit(1)
                     Spacer()
                     Text("\(spans.count) timed spans")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(.custom("Geist", size: 10, relativeTo: .caption2))
                         .foregroundStyle(ChyrenTheme.muted)
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(ChyrenTheme.surface.opacity(0.82), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilitySummary)
         }
+    }
+
+    private var accessibilitySummary: String {
+        guard let activeSpan = activeIndex.flatMap({ spans.indices.contains($0) ? spans[$0] : nil }) else {
+            return "Kokoro phoneme timeline, \(spans.count) timed spans."
+        }
+        return "Kokoro phoneme timeline. Current word \(activeSpan.word), phoneme \(activeSpan.phoneme), mouth shape \(activeSpan.mouth)."
     }
 }
