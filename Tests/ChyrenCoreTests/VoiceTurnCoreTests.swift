@@ -1,7 +1,21 @@
 import XCTest
 @testable import ChyrenCore
 
-(actor)final class VoiceTurnCoreTests: XCTestCase {
+private actor DelayedVoiceResponse {
+    private var continuation: CheckedContinuation<UInt64, Never>?
+
+    func wait() async -> UInt64 {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+        }
+    }
+
+    func complete(_ token: UInt64) {
+        continuation?.resume(returning: token)
+        continuation = nil
+    }
+}
+final class VoiceTurnCoreTests: XCTestCase {
     func testLegalTurnLifecycle() {
         var machine = VoiceTurnStateMachine()
         XCTAssertTrue(machine.transition(to: .listening))
