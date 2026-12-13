@@ -1,6 +1,30 @@
-# Design — Avatar-First
-22 screens (Stitch export in design/). Main UI: Chyren video avatar full-screen, voice-controlled, typed input secondary.
-Tokens (Onyx): gold #F5B700, background #060605, cyan #22D3EE.
-States: Listening / Thinking / Speaking / Paused / Offline — each visually distinct, honest (thinking only while actually working, offline when gateway unreachable).
-Gestures: tap avatar = talk/pause, swipe up = transcript, swipe down = dismiss, long-press = settings/memory.
-Canonical realistic portrait only. No dashboard clutter.
+# Chyren iOS visual system
+
+The avatar is the primary interface. The canonical MP4 is full-screen and the canonical portrait JPG is the Reduce Motion fallback and app-icon source. No stock or substitute avatar art is used.
+
+## Tokens
+
+- Onyx background: `#060605`
+- Gold primary accent: `#F5B700`
+- Cyan accent: `#22D3EE`, reserved for active voice/listening and live phoneme activity
+- Surfaces: near-black translucent panels
+- Display type: Archivo variable font
+- Interface/body type: Geist variable font
+- Font files and SIL Open Font Licenses are bundled under `assets/fonts/`
+
+## Primary interaction
+
+- Tap the portrait to interrupt active output or thinking.
+- Press and hold to speak; release sends the turn.
+- The microphone glyph is visible only in the Listening state.
+- Captions remain visible on the main screen.
+- Swipe up opens the typed fallback sheet.
+- Swipe down closes the active sheet/returns to the paused avatar.
+- Memory/Ledger, Crew/Block, Portal, and Settings/Privacy are secondary sheets.
+
+## Accessibility
+
+- Dynamic Type is used for primary text styles through scalable Archivo/Geist fonts.
+- The canonical still portrait replaces video when Reduce Motion is enabled.
+- VoiceOver labels describe state, captions, navigation, recording actions, and the active phoneme cue.
+- The app is portrait-first and uses system audio routing for speaker/Bluetooth output.
