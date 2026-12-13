@@ -30,4 +30,4 @@ Audio is not stored as a local conversation attachment; the temporary recording 
 - No advertising or analytics SDK is included.
 - The app includes a first-run AI disclosure and a privacy link.
 
-The App Store Connect privacy questionnaire must be completed against the actual deployed gateway retention configuration before submission. This document is not a substitute for that review.
+The privacy manifest declares voice/audio data, conversation content, and the paired-device identifier as linked to the paired device, used for app functionality, and not used for tracking. This matches the current client flow: the bearer device token identifies the paired gateway device and the gateway keeps a separate conversation ledger. Confirm the production gateway's actual logging and retention before submission. The App Store Connect privacy labels must match that deployed behavior; this document is not a substitute for that review.
