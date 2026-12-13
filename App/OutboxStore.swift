@@ -38,14 +38,24 @@ public final class OutboxStore: ObservableObject {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return nil }
         let item = OutboxMessage(text: String(clean.prefix(20_000)), conversationID: conversationID, gatewayBaseURL: gatewayBaseURL)
+        let previous = pending
         pending.append(item)
-        persist()
+        guard persist() else {
+            pending = previous
+            return nil
+        }
         return item
     }
 
-    public func remove(id: String) {
+    @discardableResult
+    public func remove(id: String) -> Bool {
+        let previous = pending
         pending.removeAll { $0.id == id }
-        persist()
+        guard persist() else {
+            pending = previous
+            return false
+        }
+        return true
     }
 
     @discardableResult
@@ -65,12 +75,16 @@ public final class OutboxStore: ObservableObject {
         return fileStore.removeData(forKey: key)
     }
 
-    private func persist() {
+    private func persist() -> Bool {
         guard !pending.isEmpty else {
-            fileStore.removeData(forKey: key)
-            return
+            return fileStore.removeData(forKey: key)
         }
-        guard let data = try? JSONEncoder().encode(pending) else { return }
-        try? fileStore.saveData(data, forKey: key)
+        guard let data = try? JSONEncoder().encode(pending) else { return false }
+        do {
+            try fileStore.saveData(data, forKey: key)
+            return true
+        } catch {
+            return false
+        }
     }
 }
