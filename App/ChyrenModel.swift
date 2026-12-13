@@ -1265,6 +1265,15 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         captionText = "Report saved locally. It has NOT been sent to the gateway; the reporting endpoint is not connected."
     }
 
+    func deleteLocalReportDraft(id: String) {
+        guard safetyStore.removeReport(id: id) else {
+            errorMessage = "The local report draft could not be deleted from protected storage."
+            return
+        }
+        errorMessage = nil
+        captionText = "The local report draft was deleted. No server report had been submitted."
+    }
+
     func blockConversationLocally(_ conversationID: String) {
         interrupt()
         guard safetyStore.blockConversation(conversationID) else {
