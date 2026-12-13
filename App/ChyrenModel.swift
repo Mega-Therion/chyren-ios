@@ -31,6 +31,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var microphonePermission: AVAudioSession.RecordPermission = .undetermined
     @Published var memoryStore: MemoryStore
     @Published var memoryEnabled: Bool
+    @Published var safetyStore: LocalSafetyStore
     @Published var pendingOutboxCount = 0
     @Published var voiceTurnPhase: VoiceTurnPhase = .idle
     @Published var speechVideoPlayer: AVQueuePlayer?
@@ -118,13 +119,16 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         gateway: GatewayServicing,
         conversations: ConversationStore,
         outboxStore: OutboxStore,
-        memoryStore: MemoryStore
+        memoryStore: MemoryStore,
+        safetyStore: LocalSafetyStore? = nil
     ) {
         self.gateway = gateway
         self.conversations = conversations
         self.outboxStore = outboxStore
         self.memoryStore = memoryStore
-        memoryEnabled = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? false
+        self.safetyStore = safetyStore ?? LocalSafetyStore()
+        memoryEnabled = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? LocalMemoryConsentPolicy.defaultEnabled
+        if !memoryEnabled { memoryStore.deleteAll() }
         state = .paused
         microphonePermission = AVAudioSession.sharedInstance().recordPermission
         super.init()
@@ -198,6 +202,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     func beginPushToTalk() {
         guard !isRecording, !isBusy, !pushToTalkHeld else { return }
+        let conversationID = activeConversationID
+        guard !safetyStore.isConversationBlocked(conversationID) else {
+            errorMessage = "This conversation is locally blocked on this iPhone. Unblock it or start a new conversation to continue."
+            return
+        }
         pushToTalkHeld = true
         guard gatewayConnected, gateway.isPaired else {
             errorMessage = "Pair this device with the Chyren gateway in Settings before speaking."
@@ -279,6 +288,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !isBusy, !isRecording else { return }
         let conversationID = activeConversationID
+        guard !safetyStore.isConversationBlocked(conversationID) else {
+            errorMessage = "This conversation is locally blocked on this iPhone. Unblock it or start a new conversation to continue."
+            return
+        }
+        let conversationID = activeConversationID
         lastAssistantText = ""
         if !gatewayConnected {
             conversations.append(role: "user", text: clean, to: conversationID)
@@ -327,6 +341,13 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             try Task.checkCancellation()
             guard operationGate.accepts(operationID) else { return }
             markLatency(.gatewayReply, turnID: operationID)
+            if reply.isSafetyBlocked {
+                errorMessage = reply.safety?.reason ?? "The gateway safety filter withheld this response."
+                captionText = "The gateway withheld a response. You can report it from the conversation."
+                transitionVoice(to: .error)
+                state = .paused
+                return
+            }
             let answer = reply.spokenText
             lastAssistantText = answer
             conversations.append(role: "assistant", text: answer, to: activeConversationID)
@@ -358,6 +379,13 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             try Task.checkCancellation()
             guard operationGate.accepts(operationID) else { return }
             markLatency(.gatewayReply, turnID: operationID)
+            if reply.isSafetyBlocked {
+                errorMessage = reply.safety?.reason ?? "The gateway safety filter withheld this response."
+                captionText = "The gateway withheld a response. You can report it from the conversation."
+                transitionVoice(to: .error)
+                state = .paused
+                return
+            }
             let answer = reply.spokenText
             guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
             lastAssistantText = answer
@@ -1093,6 +1121,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     func setMemoryEnabled(_ enabled: Bool) {
         memoryEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "chyren.memory.enabled")
+        if LocalMemoryConsentPolicy.mustPurgeExistingEntries(newValue: enabled) {
+            memoryStore.deleteAll()
+            captionText = "Local memory is off. All saved memory entries have been deleted from this iPhone."
+        } else {
+            captionText = "Local memory is on. Only notes you explicitly save will be stored on this iPhone."
+        }
     }
 
     func saveLastAssistantToMemory() {
@@ -1136,11 +1170,70 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         syncOutboxCount()
         lastUserText = ""
         lastAssistantText = ""
-        captionText = "Local chat history and unsent messages have been cleared from this device."
+        captionText = "Local chat history and unsent messages have been cleared from this device. The gateway ledger is unchanged."
+    }
+
+    func enqueueSafetyReport(message: ConversationMessage, conversationID: String, category: String, details: String) {
+        safetyStore.enqueueReport(
+            conversationID: conversationID,
+            messageID: message.id.uuidString,
+            message: message.text,
+            category: category,
+            details: details
+        )
+        captionText = "Report saved locally. It has NOT been sent to the gateway; the reporting endpoint is not connected."
+    }
+
+    func blockConversationLocally(_ conversationID: String) {
+        interrupt()
+        safetyStore.blockConversation(conversationID)
+        captionText = "This conversation is blocked on this iPhone only. No server-side user block was created."
+    }
+
+    func unblockConversationLocally(_ conversationID: String) {
+        safetyStore.unblockConversation(conversationID)
+        captionText = "Local conversation block removed."
+    }
+
+    func deleteAllLocalData() {
+        interrupt()
+        conversations.deleteAll()
+        memoryStore.deleteAll()
+        outboxStore.clear()
+        safetyStore.clear()
+        outboxReconnectTask?.cancel()
+        outboxReconnectTask = nil
+        gateway.forgetDevice()
+        gateway.baseURLString = ""
+        gatewayConnected = false
+        gatewayLabel = "Not paired"
+        pendingOutboxCount = 0
+        memoryEnabled = false
+        UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
+        URLCache.shared.removeAllCachedResponses()
+        try? ChyrenTemporaryFilePurger.removeOwnedFiles(in: FileManager.default.temporaryDirectory)
+        lastUserText = ""
+        lastAssistantText = ""
+        errorMessage = nil
+        captionText = "All Chyren local data has been cleared from this iPhone. The gateway's server-side ledger was not deleted."
+        state = .offline
     }
 
     func exportDataURL() -> URL? {
-        try? conversations.exportURL(memoryEntries: memoryStore.entries, pendingOutbox: outboxStore.pending)
+        try? conversations.exportURL(
+            memoryEntries: memoryStore.entries,
+            pendingOutbox: outboxStore.pending,
+            safetyReports: safetyStore.pendingReports,
+            blockedConversationIDs: Array(safetyStore.blockedConversationIDs)
+        )
+    }
+
+    func exportTextURL() -> URL? {
+        try? conversations.exportTextURL(
+            memoryEntries: memoryStore.entries,
+            pendingOutbox: outboxStore.pending,
+            safetyReports: safetyStore.pendingReports
+        )
     }
 
     var microphonePermissionLabel: String {
