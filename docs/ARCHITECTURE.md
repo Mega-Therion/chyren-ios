@@ -8,7 +8,8 @@
 - `ChyrenModel` owns recording, turn cancellation, chat state, TTS queue, audio playback, and phoneme-clock synchronization.
 - `GatewayClient` speaks only the existing mobile-gateway contract. It stores no provider keys.
 - `SecureTokenStore` stores the paired-device token in Keychain.
-- `ConversationStore` keeps a separate local transcript cache in UserDefaults.
+- `ConversationStore` keeps device-local chat history in UserDefaults; `MemoryStore` keeps a separate opt-in ledger containing only explicitly saved notes/replies. The client never automatically copies conversation turns into saved memory.
+- The combined JSON export includes both stores; the user can delete saved memory and chat history separately.
 - `ChyrenCore` contains platform-independent speech chunking and phoneme timeline logic, covered by Swift Package tests.
 
 ## Verified gateway contract used
