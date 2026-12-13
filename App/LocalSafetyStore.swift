@@ -59,7 +59,8 @@ final class LocalSafetyStore: ObservableObject {
         blockedConversationIDs.contains(id)
     }
 
-    func enqueueReport(conversationID: String, messageID: String, message: String, category: String, details: String) {
+    @discardableResult
+    func enqueueReport(conversationID: String, messageID: String, message: String, category: String, details: String) -> Bool {
         let report = LocalSafetyReport(
             conversationID: conversationID,
             messageID: messageID,
@@ -67,8 +68,13 @@ final class LocalSafetyStore: ObservableObject {
             category: category,
             details: String(details.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2_000))
         )
+        let previous = pendingReports
         pendingReports.insert(report, at: 0)
-        persist()
+        guard persist() else {
+            pendingReports = previous
+            return false
+        }
+        return true
     }
 
     func removeReport(id: String) {
@@ -76,25 +82,43 @@ final class LocalSafetyStore: ObservableObject {
         persist()
     }
 
-    func blockConversation(_ id: String) {
+    @discardableResult
+    func blockConversation(_ id: String) -> Bool {
+        let previous = blockedConversationIDs
         blockedConversationIDs.insert(id)
-        persist()
+        guard persist() else {
+            blockedConversationIDs = previous
+            return false
+        }
+        return true
     }
 
-    func unblockConversation(_ id: String) {
+    @discardableResult
+    func unblockConversation(_ id: String) -> Bool {
+        let previous = blockedConversationIDs
         blockedConversationIDs.remove(id)
-        persist()
+        guard persist() else {
+            blockedConversationIDs = previous
+            return false
+        }
+        return true
     }
 
-    func clear() {
+    @discardableResult
+    func clear() -> Bool {
         pendingReports.removeAll()
         blockedConversationIDs.removeAll()
-        fileStore.removeData(forKey: key)
+        return fileStore.removeData(forKey: key)
     }
 
-    private func persist() {
+    private func persist() -> Bool {
         let state = LocalSafetyState(reports: pendingReports, blockedConversationIDs: blockedConversationIDs)
-        guard let data = try? JSONEncoder().encode(state) else { return }
-        try? fileStore.saveData(data, forKey: key)
+        guard let data = try? JSONEncoder().encode(state) else { return false }
+        do {
+            try fileStore.saveData(data, forKey: key)
+            return true
+        } catch {
+            return false
+        }
     }
 }
