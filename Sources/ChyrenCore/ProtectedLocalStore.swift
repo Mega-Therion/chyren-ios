@@ -42,7 +42,7 @@ public final class ProtectedLocalStore {
     public func saveData(_ data: Data, forKey key: String) throws {
         try prepareDirectory()
         let url = fileURL(forKey: key)
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        try atomicWrite(data, to: url)
         try applyProtection(to: url)
     }
 
@@ -77,7 +77,7 @@ public final class ProtectedLocalStore {
 
     public func writeTemporaryFile(_ data: Data, fileName: String) throws -> URL {
         let url = fileManager.temporaryDirectory.appendingPathComponent(fileName)
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        try atomicWrite(data, to: url)
         try applyProtection(to: url)
         return url
     }
@@ -90,6 +90,14 @@ public final class ProtectedLocalStore {
     private func prepareDirectory() throws {
         try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         try applyProtection(to: directoryURL)
+    }
+
+    private func atomicWrite(_ data: Data, to url: URL) throws {
+        var options: Data.WritingOptions = [.atomic]
+        #if os(iOS)
+        options.insert(.completeFileProtection)
+        #endif
+        try data.write(to: url, options: options)
     }
 
     private func applyProtection(to url: URL) throws {
