@@ -38,6 +38,23 @@ final class PhonemeTimelineTests: XCTestCase {
         XCTAssertEqual(shifted.word, "Hello")
     }
 
+    func testSpeechChunksRespectGatewayAndFirstChunkLimits() {
+        let source = String(repeating: "A calm voice follows the audio clock. ", count: 18)
+        let chunks = SpeechTextChunker.split(source)
+        XCTAssertGreaterThan(chunks.count, 1)
+        XCTAssertLessThanOrEqual(chunks[0].utf16.count, 72)
+        XCTAssertTrue(chunks.allSatisfy { $0.utf16.count <= 140 })
+    }
+
+    func testSpeechChunkerRemovesCodeAndCitationMarkers() {
+        let chunks = SpeechTextChunker.split("Answer [2] clearly. ```swift\\nlet x = 1\\n``` Then continue.")
+        let joined = chunks.joined(separator: " ")
+        XCTAssertFalse(joined.contains("[2]"))
+        XCTAssertFalse(joined.contains("let x"))
+        XCTAssertTrue(joined.contains("Answer clearly."))
+        XCTAssertTrue(joined.contains("Then continue."))
+    }
+
     func testCodableMatchesGatewayFieldNames() throws {
         let data = try JSONEncoder().encode(spans[0])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
