@@ -29,15 +29,17 @@ struct LocalConversation: Codable, Identifiable, Equatable {
     }
 }
 
-/// Device-local transcript cache. The gateway keeps its own authenticated ledger copy.
+/// Device-local transcript cache in NSFileProtectionComplete files. The paired
+/// gateway maintains a separate server-side conversation ledger.
 @MainActor
 final class ConversationStore: ObservableObject {
     @Published private(set) var conversations: [LocalConversation] = []
     private let key = "chyren.local.conversations.v1"
     private let activeKey = "chyren.local.active-conversation.v1"
+    private let fileStore: ProtectedLocalStore
 
     var activeConversationID: String? {
-        if let saved = UserDefaults.standard.string(forKey: activeKey),
+        if let saved = fileStore.loadString(forKey: activeKey),
            conversations.contains(where: { $0.id == saved }) { return saved }
         return conversations.first?.id
     }
@@ -46,8 +48,9 @@ final class ConversationStore: ObservableObject {
         activeConversationID ?? createConversation()
     }
 
-    init() {
-        if let data = UserDefaults.standard.data(forKey: key),
+    init(fileStore: ProtectedLocalStore = .shared) {
+        self.fileStore = fileStore
+        if let data = fileStore.loadData(forKey: key),
            let decoded = try? JSONDecoder().decode([LocalConversation].self, from: data) {
             conversations = decoded.sorted { $0.updatedAt > $1.updatedAt }
         }
@@ -57,14 +60,14 @@ final class ConversationStore: ObservableObject {
     func createConversation() -> String {
         let item = LocalConversation()
         conversations.insert(item, at: 0)
-        UserDefaults.standard.set(item.id, forKey: activeKey)
+        try? fileStore.saveString(item.id, forKey: activeKey)
         persist()
         return item.id
     }
 
     func select(_ id: String) {
         guard conversations.contains(where: { $0.id == id }) else { return }
-        UserDefaults.standard.set(id, forKey: activeKey)
+        try? fileStore.saveString(id, forKey: activeKey)
     }
 
     func append(role: String, text: String, to id: String) {
@@ -87,11 +90,11 @@ final class ConversationStore: ObservableObject {
 
     func delete(_ id: String) {
         conversations.removeAll { $0.id == id }
-        if let current = UserDefaults.standard.string(forKey: activeKey), current == id {
+        if fileStore.loadString(forKey: activeKey) == id {
             if let next = conversations.first?.id {
-                UserDefaults.standard.set(next, forKey: activeKey)
+                try? fileStore.saveString(next, forKey: activeKey)
             } else {
-                UserDefaults.standard.removeObject(forKey: activeKey)
+                fileStore.removeData(forKey: activeKey)
             }
         }
         persist()
@@ -99,25 +102,74 @@ final class ConversationStore: ObservableObject {
 
     func deleteAll() {
         conversations.removeAll()
-        UserDefaults.standard.removeObject(forKey: activeKey)
-        UserDefaults.standard.removeObject(forKey: key)
+        fileStore.removeData(forKey: activeKey)
+        fileStore.removeData(forKey: key)
     }
 
-    func exportURL(memoryEntries: [LocalMemoryEntry] = [], pendingOutbox: [OutboxMessage] = []) throws -> URL {
-        let payload = ChyrenExportPayload(exportedAt: .now, conversations: conversations, memoryEntries: memoryEntries, pendingOutbox: pendingOutbox)
+    func exportURL(
+        memoryEntries: [LocalMemoryEntry] = [],
+        pendingOutbox: [OutboxMessage] = [],
+        safetyReports: [LocalSafetyReport] = [],
+        blockedConversationIDs: [String] = []
+    ) throws -> URL {
+        let payload = ChyrenExportPayload(
+            exportedAt: .now,
+            conversations: conversations,
+            memoryEntries: memoryEntries,
+            pendingOutbox: pendingOutbox,
+            safetyReports: safetyReports,
+            locallyBlockedConversationIDs: blockedConversationIDs.sorted()
+        )
         let data = try JSONEncoder.pretty.encode(payload)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-data-export.json")
-        try data.write(to: url, options: .atomic)
-        return url
+        return try fileStore.writeTemporaryFile(data, fileName: "chyren-data-export.json")
+    }
+
+    func exportTextURL(
+        memoryEntries: [LocalMemoryEntry] = [],
+        pendingOutbox: [OutboxMessage] = [],
+        safetyReports: [LocalSafetyReport] = []
+    ) throws -> URL {
+        var lines = [
+            "CHYREN PERSONAL DATA EXPORT",
+            "Exported: \(ISO8601DateFormatter().string(from: .now))",
+            "",
+            "CONVERSATIONS"
+        ]
+        for conversation in conversations {
+            lines.append("")
+            lines.append("# \(conversation.title)")
+            for message in conversation.messages {
+                lines.append("[\(message.createdAt.formatted(date: .numeric, time: .shortened))] \(message.role.uppercased()): \(message.text)")
+            }
+        }
+        lines.append("")
+        lines.append("SAVED MEMORY")
+        for entry in memoryEntries {
+            lines.append("")
+            lines.append("# \(entry.title)")
+            lines.append(entry.content)
+        }
+        lines.append("")
+        lines.append("PENDING OFFLINE MESSAGES")
+        for item in pendingOutbox {
+            lines.append("[\(item.createdAt.formatted(date: .numeric, time: .shortened))] \(item.text)")
+        }
+        lines.append("")
+        lines.append("PENDING LOCAL REPORTS (NOT SUBMITTED TO THE GATEWAY)")
+        for report in safetyReports {
+            lines.append("[\(report.createdAt.formatted(date: .numeric, time: .shortened))] \(report.category): \(report.messageSnapshot)")
+            if !report.details.isEmpty { lines.append("Details: \(report.details)") }
+        }
+        return try fileStore.writeTemporaryFile(Data(lines.joined(separator: "\n").utf8), fileName: "chyren-data-export.txt")
     }
 
     private func persist() {
         guard !conversations.isEmpty else {
-            UserDefaults.standard.removeObject(forKey: key)
+            fileStore.removeData(forKey: key)
             return
         }
         guard let data = try? JSONEncoder().encode(conversations) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+        try? fileStore.saveData(data, forKey: key)
     }
 }
 
@@ -126,6 +178,8 @@ private struct ChyrenExportPayload: Codable {
     let conversations: [LocalConversation]
     let memoryEntries: [LocalMemoryEntry]
     let pendingOutbox: [OutboxMessage]
+    let safetyReports: [LocalSafetyReport]
+    let locallyBlockedConversationIDs: [String]
 }
 
 private extension JSONEncoder {
