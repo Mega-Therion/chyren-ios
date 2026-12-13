@@ -99,7 +99,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             gatewayLabel = gateway.isPaired ? "Gateway unreachable" : "Not paired"
             if state != .listening && state != .speaking && state != .thinking { state = .offline }
             captionText = pendingOutboxCount > 0
-                ? "\(pendingOutboxCount) message(s) are waiting for the gateway."
+                ? (gateway.isPaired
+                    ? "\(pendingOutboxCount) message(s) are waiting for this gateway."
+                    : "\(pendingOutboxCount) message(s) are saved for \(gateway.baseURLString). Pair with this gateway or delete them.")
                 : (gateway.isPaired ? "Gateway offline. Reconnect to continue." : "Pair with your Chyren gateway in Settings to begin.")
             startOutboxReconnectMonitor()
         }
@@ -219,9 +221,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             lastUserText = clean
             errorMessage = nil
             state = .offline
-            captionText = pendingOutboxCount == 1
-                ? "Saved locally. This message will send when the gateway reconnects."
-                : "\(pendingOutboxCount) messages are waiting in the local outbox."
+            captionText = gateway.isPaired
+                ? (pendingOutboxCount == 1
+                    ? "Saved locally. This message will send when this gateway reconnects."
+                    : "\(pendingOutboxCount) messages are waiting for this gateway.")
+                : "Saved locally for \(gateway.baseURLString). Pair with this gateway to send, or delete the message if you choose another gateway."
             return
         }
         turnTask?.cancel()
