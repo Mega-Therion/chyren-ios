@@ -63,9 +63,6 @@ let goldRing = NSBezierPath(ovalIn: NSRect(x: 24, y: 24, width: 976, height: 976
 goldRing.lineWidth = 8
 goldRing.stroke()
 
-NSColor(calibratedRed: 34.0 / 255, green: 211.0 / 255, blue: 238.0 / 255, alpha: 0.9).setFill()
-NSBezierPath(ovalIn: NSRect(x: 492, y: 68, width: 40, height: 40)).fill()
-
 NSGraphicsContext.restoreGraphicsState()
 guard let png = bitmap.representation(using: .png, properties: [:]) else {
     fatalError("Could not encode the app icon as PNG.")
