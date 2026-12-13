@@ -222,6 +222,8 @@ final class GatewayClient: GatewayServicing {
             )
         }
         if let voice = clip.voice, voice != "af_heart" { throw GatewayClientError.unverifiedSpeechVoice }
+        if let engine = clip.engine, engine != "kokoro" { throw GatewayClientError.unverifiedSpeechVoice }
+        if let model = clip.model, model != "kokoro-v1.0 (onnx, int8)" { throw GatewayClientError.unverifiedSpeechVoice }
         guard Data(base64Encoded: clip.audioBase64) != nil else { throw GatewayClientError.invalidAudio }
         return clip
     }
@@ -234,7 +236,8 @@ final class GatewayClient: GatewayServicing {
             body: ["text": text, "voice": voice],
             timeout: 30
         )
-        guard voice == "af_heart", clip.engine == "kokoro", clip.voice == voice else {
+        guard voice == "af_heart", clip.engine == "kokoro",
+              clip.model == "kokoro-v1.0 (onnx, int8)", clip.voice == voice else {
             throw GatewayClientError.unverifiedSpeechVoice
         }
         guard clip.videoMimeType.lowercased() == "video/mp4",
