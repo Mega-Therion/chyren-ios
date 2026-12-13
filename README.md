@@ -19,7 +19,7 @@ xcodebuild -project Chyren.xcodeproj -scheme Chyren \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-The Xcode target also runs the canonical portrait app-icon generator before asset-catalog compilation. The icon is derived from `assets/canonical/Portrait_subject_looking_at_camera_33a59cd1_2K.jpg`; no substitute portrait is used.
+Run the canonical portrait app-icon generator before opening/building the Xcode target (the CI workflow does this automatically). The icon is derived from `assets/canonical/Portrait_subject_looking_at_camera_33a59cd1_2K.jpg`; no substitute portrait is used.
 
 ## Pair the app
 
