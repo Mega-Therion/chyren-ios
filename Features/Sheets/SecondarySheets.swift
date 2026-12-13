@@ -336,7 +336,7 @@ struct OutboxSheet: View {
                             Label("Retry now", systemImage: "arrow.clockwise")
                         }
                     }
-                    .disabled(!model.gatewayConnected || model.pendingOutboxCount == 0 || model.isDrainingOutbox)
+                    .disabled(!model.canRetryOutbox || model.pendingOutboxCount == 0 || model.isDrainingOutbox)
                     Text(model.gatewayConnected ? "The paired gateway is reachable." : "Messages stay on this device until the paired gateway is reachable.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
