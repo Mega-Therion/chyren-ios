@@ -46,3 +46,11 @@ Voice capture is user-initiated and foreground-only. The app keeps separate devi
 ## Release status
 
 This is a development build. The repository includes a native Xcode project, CI build/test workflow, app icon generation from the canonical portrait, and first-run AI disclosure. It has **not** been built on a Mac or tested on a physical iPhone in this environment, and it has not been submitted to TestFlight or the App Store. See the remaining release gates in [APP_STORE.md](docs/APP_STORE.md).
+
+
+## Design, timing and release evidence
+
+- [22-screen Stitch mapping](docs/DESIGN.md)
+- [Voice timing receipts and mobile cue limitations](docs/VOICE_TIMING.md)
+- [Privacy boundaries](docs/PRIVACY.md)
+- [App Store release gates](docs/APP_STORE.md)
