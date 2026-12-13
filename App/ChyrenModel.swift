@@ -30,7 +30,9 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var recordingURL: URL?
     private var player: AVAudioPlayer?
     private var playbackTimer: Timer?
+
     private var turnTask: Task<Void, Never>?
+    private var pushToTalkHeld = false
 
     var activeConversationID: String { conversations.activeConversationID }
     var activeSpan: SpeechSpan? {
@@ -49,12 +51,10 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     override init() {
-        state = gatewayPlaceholderState()
+        state = .paused
         super.init()
         if !gateway.isPaired { state = .offline }
     }
-
-    private func gatewayPlaceholderState() -> AvatarState { .paused }
 
     func refreshConnection() async {
         do {
@@ -99,10 +99,17 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func beginPushToTalk() {
         guard !isRecording, !isBusy else { return }
+        pushToTalkHeld = true
+        guard gatewayConnected, gateway.isPaired else {
+            errorMessage = "Pair this device with the Chyren gateway in Settings before speaking."
+            pushToTalkHeld = false
+            state = .offline
+            return
+        }
         errorMessage = nil
         Task {
             let granted = await requestMicrophonePermission()
-            guard granted else {
+            guard granted, self.pushToTalkHeld else {
                 errorMessage = "Microphone access is off. Allow it in Settings to speak to Chyren."
                 state = .paused
                 return
@@ -134,6 +141,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func endPushToTalk() {
+        pushToTalkHeld = false
         guard isRecording else { return }
         recorder?.stop()
         recorder = nil
@@ -235,6 +243,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func interrupt() {
+        pushToTalkHeld = false
         turnTask?.cancel()
         turnTask = nil
         if isRecording {
