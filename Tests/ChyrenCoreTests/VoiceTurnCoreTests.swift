@@ -129,5 +129,7 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: true, playbackFailed: false), .canonicalPortrait)
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: false, reduceMotion: false, playbackFailed: false), .idleLoop)
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: false, playbackFailed: false), .speechVideo)
+        XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: false, playbackFailed: false, lowPowerMode: true), .canonicalPortrait)
+        XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: false, playbackFailed: false, thermalCritical: true), .canonicalPortrait)
     }
 }
