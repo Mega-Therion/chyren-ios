@@ -27,7 +27,7 @@
 1. **Mac build and device QA:** This environment is Linux. CI must pass on macOS, and the app still needs a real-device microphone, Bluetooth, interruption, Dynamic Type, VoiceOver, and Reduce Motion pass.
 2. **Gateway review configuration:** Confirm the production gateway URL, TLS, pairing-code flow, server-side ledger retention, and a reviewer-safe demo/pairing process.
 3. **Content reporting and moderation:** No verified report/block endpoint was found in the current gateway contract. Decide and implement an appropriate report/safety path before commercial release; do not fake a client-side success.
-4. **Privacy labels:** Complete App Store Connect privacy disclosures from the deployed gateway's actual data retention and access behavior.
+4. **Privacy labels:** Complete App Store Connect privacy disclosures for audio data, conversation content, and paired-device identifier, confirming the deployed gateway's actual retention and access behavior.
 5. **Screenshots and metadata:** Capture genuine simulator/device screenshots for the required iPhone sizes, confirm category, age rating, description, and support/privacy URLs.
 6. **Design-source parity:** The referenced 22-screen Stitch export was not available in the repository or accessible Library. The main screen and secondary-sheet behavior were built from the written dispatch; full screen-by-screen parity remains open until the archive is supplied.
 7. **Owner approval:** No TestFlight upload, App Store submission, purchase setup, or paid service activation is authorized by this task.
