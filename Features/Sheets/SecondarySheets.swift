@@ -413,6 +413,7 @@ struct SettingsSheet: View {
     @State private var showDeleteMemory = false
     @State private var showDeleteHistory = false
     @State private var exportURL: URL?
+    @State private var securityError: String?
     @AppStorage("chyren.biometric-lock.enabled") private var biometricLockEnabled = false
 
     var body: some View {
@@ -489,11 +490,13 @@ struct SettingsSheet: View {
                                 let context = LAContext()
                                 var error: NSError?
                                 guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-                                    model.errorMessage = error?.localizedDescription ?? "Set a device passcode before enabling the app lock."
+                                    securityError = error?.localizedDescription ?? "Set a device passcode before enabling the app lock."
                                     return
                                 }
+                                securityError = nil
                                 biometricLockEnabled = true
                             } else {
+                                securityError = nil
                                 biometricLockEnabled = false
                             }
                         }
@@ -501,6 +504,11 @@ struct SettingsSheet: View {
                     Text("When enabled, Chyren locks when the app leaves the foreground and requires device authentication to reopen.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if let securityError {
+                        Text(securityError)
+                            .font(.footnote)
+                            .foregroundStyle(ChyrenTheme.danger)
+                    }
                 }
 
                 Section("Voice") {
