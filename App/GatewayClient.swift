@@ -15,12 +15,20 @@ struct GatewayHealth: Decodable {
     let ok: Bool
 }
 
+struct ChatSafetyMetadata: Decodable, Sendable {
+    let disposition: String?
+    let reason: String?
+}
+
 struct ChatReply: Decodable, Sendable {
     let answer: String?
     let response: String?
     let threadId: String?
     let status: String?
     let ticket: TicketInfo?
+    let safety: ChatSafetyMetadata? = nil
+
+    var isSafetyBlocked: Bool { safety?.disposition?.lowercased() == "blocked" }
 
     var spokenText: String {
         let primary = (answer ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,7 +91,7 @@ enum GatewayClientError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return "Enter a valid HTTPS Chyren gateway URL. HTTP is allowed only for localhost."
+        case .invalidURL: return "Enter a valid HTTPS Chyren gateway URL. Insecure HTTP gateways are not supported."
         case .unpaired: return "This device is not paired. Enter a one-time pairing code in Settings."
         case .unauthorized: return "The gateway rejected this device token. Pair this device again."
         case .http(let code, let message): return "Gateway error (HTTP \(code)): \(message)"
@@ -121,16 +129,31 @@ extension GatewayServicing {
 
 /// Client for the existing Chyren mobile gateway. No provider keys are stored in this app.
 final class GatewayClient: GatewayServicing {
-    // Customers must configure a gateway they control; never ship the developer's private host.
+    // Publisher supplies a public HTTPS endpoint at runtime; no private-network or
+    // developer/Tailscale host is shipped as a default.
     static let defaultURL = ""
     private let urlKey = "chyren.gateway.url"
     private let session: URLSession
 
-    init(session: URLSession = .shared) { self.session = session }
+    init(session: URLSession? = nil) {
+        if let session {
+            self.session = session
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+            configuration.httpCookieStorage = nil
+            configuration.urlCredentialStorage = nil
+            self.session = URLSession(configuration: configuration)
+        }
+    }
 
     var baseURLString: String {
-        get { UserDefaults.standard.string(forKey: urlKey) ?? Self.defaultURL }
-        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/")), forKey: urlKey) }
+        get { ProtectedLocalStore.shared.loadString(forKey: urlKey) ?? Self.defaultURL }
+        set {
+            let clean = newValue.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            try? ProtectedLocalStore.shared.saveString(clean, forKey: urlKey)
+        }
     }
 
     var isPaired: Bool { SecureTokenStore.read()?.isEmpty == false }
@@ -261,13 +284,13 @@ final class GatewayClient: GatewayServicing {
         timeout: TimeInterval
     ) async throws -> T {
         guard var components = URLComponents(string: baseURLString),
-              let scheme = components.scheme?.lowercased(),
+              components.scheme?.lowercased() == "https",
               let host = components.host?.lowercased(),
+              !host.isEmpty,
               components.user == nil,
               components.password == nil,
               components.query == nil,
-              components.fragment == nil,
-              (scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1", "::1"].contains(host))) else {
+              components.fragment == nil else {
             throw GatewayClientError.invalidURL
         }
         components.path = path
