@@ -100,9 +100,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             gatewayLabel = gateway.isPaired ? "Gateway unreachable" : "Not paired"
             if state != .listening && state != .speaking && state != .thinking { state = .offline }
             captionText = pendingOutboxCount > 0
-                ? (gateway.isPaired
+                ? (outboxStore.pending.first?.gatewayBaseURL == gateway.baseURLString
                     ? "\(pendingOutboxCount) message(s) are waiting for this gateway."
-                    : "\(pendingOutboxCount) message(s) are saved for \(gateway.baseURLString). Pair with this gateway or delete them.")
+                    : "\(pendingOutboxCount) queued message(s) target another gateway. Review the outbox before retrying.")
                 : (gateway.isPaired ? "Gateway offline. Reconnect to continue." : "Pair with your Chyren gateway in Settings to begin.")
             startOutboxReconnectMonitor()
         }
