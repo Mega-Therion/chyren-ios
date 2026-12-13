@@ -296,7 +296,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         turnTask = Task { await processText(clean, operationID: operationID, conversationID: conversationID) }
     }
 
-    private func processVoiceRecording(at url: URL, operationID: UUID) async {
+    private func processVoiceRecording(at url: URL, operationID: UInt64) async {
         defer { try? FileManager.default.removeItem(at: url) }
         do {
             let data = try Data(contentsOf: url)
@@ -331,7 +331,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
     }
 
-    private func processText(_ text: String, operationID: UUID, conversationID: String) async {
+    private func processText(_ text: String, operationID: UInt64, conversationID: String) async {
         guard activeOperationID == operationID else { return }
         state = .thinking
         errorMessage = nil
@@ -787,7 +787,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                     try await self.gateway.speak(chunk)
                 }
                 try Task.checkCancellation()
-                guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
+                guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
                 guard let audio = Data(base64Encoded: clip.audioBase64) else {
                     throw GatewayClientError.invalidAudio
                 }
@@ -802,14 +802,14 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                     ensurePlaybackTimer()
                 }
             }
-            guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
+            guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
             speechSynthesisFinished = true
             speechSynthesisTask = nil
             if player == nil && currentSpeechSegment >= speechQueue.count {
                 finishSpeech(expectedOperationID: operationID)
             }
         } catch is CancellationError {
-            guard activeOperationID == operationID else { return }
+            guard operationGate.accepts(operationID) else { return }
             finishSpeech(expectedOperationID: operationID)
         } catch {
             guard activeOperationID == operationID else { return }
@@ -840,6 +840,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             throw GatewayClientError.http(0, "Chyren's audio could not start playing.")
         }
         state = .speaking
+        transitionVoice(to: .speaking)
+        markLatency(.firstAudioChunk, turnID: activeOperationID)
+        markLatency(.audibleStart, turnID: activeOperationID)
     }
 
     private func ensurePlaybackTimer() {
