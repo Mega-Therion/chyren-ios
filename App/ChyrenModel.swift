@@ -210,7 +210,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         lastAssistantText = ""
         if !gatewayConnected {
             conversations.append(role: "user", text: clean, to: conversationID)
-            _ = outboxStore.enqueue(text: clean, conversationID: conversationID)
+            _ = outboxStore.enqueue(text: clean, conversationID: conversationID, gatewayBaseURL: gateway.baseURLString)
             syncOutboxCount()
             lastUserText = clean
             errorMessage = nil
@@ -279,7 +279,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         } catch {
             guard activeOperationID == operationID else { return }
             if isRetryableGatewayFailure(error) {
-                _ = outboxStore.enqueue(text: text, conversationID: conversationID)
+                _ = outboxStore.enqueue(text: text, conversationID: conversationID, gatewayBaseURL: gateway.baseURLString)
                 gatewayConnected = false
                 gatewayLabel = "Gateway unreachable"
                 syncOutboxCount()
@@ -301,6 +301,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
         for item in outboxStore.pending {
             guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
+            guard item.gatewayBaseURL == gateway.baseURLString else {
+                errorMessage = "This queued message belongs to a different or unknown gateway. Switch back to that gateway or delete the message from the outbox."
+                state = .offline
+                captionText = "Outbox paused: the gateway URL changed. No message was sent to the new gateway."
+                break
+            }
             do {
                 let reply = try await gateway.chat(item.text, threadId: item.conversationID)
                 guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
