@@ -442,7 +442,7 @@ struct SettingsSheet: View {
                     }
                 }
 
-                Section("Pair this device") {
+                Section {
                     SecureField("One-time pairing code", text: $pairingCode)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -463,6 +463,8 @@ struct SettingsSheet: View {
                     if model.gateway.isPaired {
                         Button("Forget this device", role: .destructive) { showForget = true }
                     }
+                } header: {
+                    Text("Pair this device")
                 } footer: {
                     Text("Create a one-time code on the Chyren gateway. The paired-device token is stored in the iOS Keychain; provider keys never enter this app.")
                 }
