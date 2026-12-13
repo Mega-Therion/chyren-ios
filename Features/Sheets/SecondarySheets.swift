@@ -267,6 +267,7 @@ struct PrivacyPermissionsSheet: View {
                     Text("Microphone access is requested only when you choose it or press and hold to speak. There is no background listening or wake word.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    LabeledContent("Notifications", value: "Not requested; no notification feature in this build")
                 }
                 Section("Local memory") {
                     Toggle("Enable local memory", isOn: Binding(
