@@ -27,6 +27,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var spans: [SpeechSpan] = []
     @Published var activeSpanIndex: Int?
     @Published var isPairing = false
+    @Published var memoryStore = MemoryStore()
+    @Published var memoryEnabled: Bool = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? false
 
     let gateway = GatewayClient()
     let conversations = ConversationStore()
@@ -443,12 +445,55 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         if captionText.isEmpty { captionText = "This conversation is ready." }
     }
 
-    func deleteLocalMemory() {
+    func setMemoryEnabled(_ enabled: Bool) {
+        memoryEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "chyren.memory.enabled")
+    }
+
+    func saveLastAssistantToMemory() {
+        guard memoryEnabled else {
+            errorMessage = "Enable local memory in Privacy & Permissions before saving."
+            return
+        }
+        guard !lastAssistantText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        _ = memoryStore.add(title: "", content: lastAssistantText, sourceConversationID: activeConversationID)
+        errorMessage = nil
+        captionText = "Saved to your local memory ledger."
+    }
+
+    func saveMemoryEntry(title: String, content: String, editingID: String? = nil) {
+        guard memoryEnabled else {
+            errorMessage = "Enable local memory in Privacy & Permissions before saving."
+            return
+        }
+        if let editingID {
+            memoryStore.update(id: editingID, title: title, content: content)
+        } else {
+            _ = memoryStore.add(title: title, content: content, sourceConversationID: conversations.activeConversationID)
+        }
+        errorMessage = nil
+        captionText = "Saved to your local memory ledger."
+    }
+
+    func deleteMemoryEntry(id: String) {
+        memoryStore.delete(id: id)
+    }
+
+    func deleteSavedMemory() {
+        memoryStore.deleteAll()
+        captionText = "Saved memory has been cleared from this device."
+    }
+
+    func deleteChatHistory() {
         interrupt()
         conversations.deleteAll()
         lastUserText = ""
         lastAssistantText = ""
-        captionText = "Local memory has been cleared from this device."
+        captionText = "Local chat history has been cleared from this device."
+    }
+
+    func exportDataURL() -> URL? {
+        try? conversations.exportURL(memoryEntries: memoryStore.entries)
     }
 
     private func requestMicrophonePermission() async -> Bool {
