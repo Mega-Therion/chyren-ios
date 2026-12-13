@@ -36,10 +36,14 @@ final class ConversationStore: ObservableObject {
     private let key = "chyren.local.conversations.v1"
     private let activeKey = "chyren.local.active-conversation.v1"
 
-    var activeConversationID: String {
+    var activeConversationID: String? {
         if let saved = UserDefaults.standard.string(forKey: activeKey),
            conversations.contains(where: { $0.id == saved }) { return saved }
-        return conversations.first?.id ?? createConversation()
+        return conversations.first?.id
+    }
+
+    func ensureActiveConversationID() -> String {
+        activeConversationID ?? createConversation()
     }
 
     init() {
@@ -47,7 +51,6 @@ final class ConversationStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([LocalConversation].self, from: data) {
             conversations = decoded.sorted { $0.updatedAt > $1.updatedAt }
         }
-        if conversations.isEmpty { _ = createConversation() }
     }
 
     @discardableResult
@@ -84,8 +87,13 @@ final class ConversationStore: ObservableObject {
 
     func delete(_ id: String) {
         conversations.removeAll { $0.id == id }
-        if conversations.isEmpty { _ = createConversation() }
-        else { UserDefaults.standard.set(conversations[0].id, forKey: activeKey) }
+        if let current = UserDefaults.standard.string(forKey: activeKey), current == id {
+            if let next = conversations.first?.id {
+                UserDefaults.standard.set(next, forKey: activeKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: activeKey)
+            }
+        }
         persist()
     }
 
@@ -103,6 +111,10 @@ final class ConversationStore: ObservableObject {
     }
 
     private func persist() {
+        guard !conversations.isEmpty else {
+            UserDefaults.standard.removeObject(forKey: key)
+            return
+        }
         guard let data = try? JSONEncoder().encode(conversations) else { return }
         UserDefaults.standard.set(data, forKey: key)
     }
