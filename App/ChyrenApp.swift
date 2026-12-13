@@ -26,6 +26,10 @@ struct ChyrenApp: App {
             }
             .environmentObject(model)
             .preferredColorScheme(.dark)
+            .task {
+                model.startOutboxReconnectMonitor()
+                await model.refreshConnection()
+            }
             .onAppear {
                 if biometricLockEnabled { authenticate() } else { isUnlocked = true }
             }
@@ -41,8 +45,11 @@ struct ChyrenApp: App {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background && biometricLockEnabled {
                     isUnlocked = false
-                } else if phase == .active && biometricLockEnabled && !isUnlocked {
-                    authenticate()
+                } else if phase == .active {
+                    if biometricLockEnabled && !isUnlocked { authenticate() }
+                    if model.pendingOutboxCount > 0 {
+                        Task { await model.refreshConnection() }
+                    }
                 }
             }
         }
