@@ -137,7 +137,7 @@
     };
     000000000000000000000045 /* ChyrenCore */ = {
       isa = PBXGroup;
-      children = (000000000000000000000024 /* PhonemeTimeline.swift */);
+      children = (000000000000000000000024 /* PhonemeTimeline.swift */, 000000000000000000000058 /* SpeechTextChunker.swift */);
       path = ChyrenCore;
       sourceTree = "<group>";
     };
