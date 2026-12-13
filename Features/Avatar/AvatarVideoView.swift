@@ -47,9 +47,9 @@ private struct PlayerLayerView: UIViewRepresentable {
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspectFill
         let coordinator = context.coordinator
-        coordinator.observation = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { layer, _ in
+        coordinator.observation = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak coordinator] layer, _ in
             guard layer.isReadyForDisplay else { return }
-            DispatchQueue.main.async { coordinator.onFirstFrame() }
+            DispatchQueue.main.async { coordinator?.onFirstFrame() }
         }
         return view
     }
@@ -90,10 +90,10 @@ struct AvatarVideoView: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                if let speechPlayer = model.speechVideoPlayer {
-                    PlayerLayerView(player: speechPlayer, onFirstFrame: model.markAvatarFirstFrame)
-                } else if reduceMotion || model.forcePortraitFallback {
+                if reduceMotion || model.forcePortraitFallback {
                     canonicalPortrait
+                } else if let speechPlayer = model.speechVideoPlayer {
+                    PlayerLayerView(player: speechPlayer, onFirstFrame: model.markAvatarFirstFrame)
                 } else if let idlePlayer = loop.player {
                     PlayerLayerView(player: idlePlayer, onFirstFrame: {})
                 } else {
