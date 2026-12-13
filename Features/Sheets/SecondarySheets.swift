@@ -235,6 +235,15 @@ struct SettingsSheet: View {
                     LabeledContent("Audio session", value: "iOS voiceChat")
                 }
 
+                if let error = model.errorMessage {
+                    Section("Connection status") {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundStyle(ChyrenTheme.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
                 Section("About") {
                     LabeledContent("Visual identity", value: "Canonical · locked")
                     LabeledContent("Privacy model", value: "Paired gateway · local cache")
