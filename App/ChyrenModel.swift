@@ -1163,14 +1163,21 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func setMemoryEnabled(_ enabled: Bool) {
+        if LocalMemoryConsentPolicy.mustPurgeExistingEntries(newValue: enabled) {
+            guard memoryStore.deleteAll() else {
+                memoryEnabled = false
+                UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
+                errorMessage = "Memory is off for new saves, but Chyren could not verify deletion of the existing protected memory file. Retry or use Delete ALL local Chyren data."
+                captionText = "Memory deletion is incomplete."
+                return
+            }
+        }
         memoryEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "chyren.memory.enabled")
-        if LocalMemoryConsentPolicy.mustPurgeExistingEntries(newValue: enabled) {
-            memoryStore.deleteAll()
-            captionText = "Local memory is off. All saved memory entries have been deleted from this iPhone."
-        } else {
-            captionText = "Local memory is on. Only notes you explicitly save will be stored on this iPhone."
-        }
+        errorMessage = nil
+        captionText = enabled
+            ? "Local memory is on. Only notes you explicitly save will be stored on this iPhone."
+            : "Local memory is off. All saved memory entries were deleted from this iPhone."
     }
 
     func saveLastAssistantToMemory() {
@@ -1179,7 +1186,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             return
         }
         guard !lastAssistantText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        _ = memoryStore.add(title: "", content: lastAssistantText, sourceConversationID: activeConversationID)
+        guard memoryStore.add(title: "", content: lastAssistantText, sourceConversationID: activeConversationID) != nil else {
+            errorMessage = "The memory note could not be saved to protected local storage."
+            captionText = "Memory save failed; no saved entry was created."
+            return
+        }
         errorMessage = nil
         captionText = "Saved to your local memory ledger."
     }
@@ -1189,82 +1200,134 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             errorMessage = "Enable local memory in Privacy & Permissions before saving."
             return
         }
+        let saved: Bool
         if let editingID {
-            memoryStore.update(id: editingID, title: title, content: content)
+            saved = memoryStore.update(id: editingID, title: title, content: content)
         } else {
-            _ = memoryStore.add(title: title, content: content, sourceConversationID: conversations.activeConversationID)
+            saved = memoryStore.add(title: title, content: content, sourceConversationID: conversations.activeConversationID) != nil
+        }
+        guard saved else {
+            errorMessage = "The memory entry could not be saved to protected local storage."
+            captionText = "Memory save failed; the prior saved entry was kept."
+            return
         }
         errorMessage = nil
         captionText = "Saved to your local memory ledger."
     }
 
     func deleteMemoryEntry(id: String) {
-        memoryStore.delete(id: id)
+        guard memoryStore.delete(id: id) else {
+            errorMessage = "Chyren could not verify deletion of that protected memory entry."
+            return
+        }
+        errorMessage = nil
     }
 
     func deleteSavedMemory() {
-        memoryStore.deleteAll()
+        guard memoryStore.deleteAll() else {
+            errorMessage = "Chyren could not verify deletion of the protected memory file."
+            captionText = "Memory deletion is incomplete; retry or use Delete ALL local Chyren data."
+            return
+        }
+        errorMessage = nil
         captionText = "Saved memory has been cleared from this device."
     }
 
     func deleteChatHistory() {
         interrupt()
-        conversations.deleteAll()
-        outboxStore.clear()
+        let historyRemoved = conversations.deleteAll()
+        let outboxRemoved = outboxStore.clear()
         syncOutboxCount()
         lastUserText = ""
         lastAssistantText = ""
+        guard historyRemoved && outboxRemoved else {
+            errorMessage = "Chyren could not verify removal of protected chat history and/or outbox. The gateway ledger is unchanged."
+            captionText = "Local deletion is incomplete; retry before sharing this device."
+            return
+        }
+        errorMessage = nil
         captionText = "Local chat history and unsent messages have been cleared from this device. The gateway ledger is unchanged."
     }
 
     func enqueueSafetyReport(message: ConversationMessage, conversationID: String, category: String, details: String) {
-        safetyStore.enqueueReport(
+        guard safetyStore.enqueueReport(
             conversationID: conversationID,
             messageID: message.id.uuidString,
             message: message.text,
             category: category,
             details: details
-        )
+        ) else {
+            errorMessage = "The report draft could not be saved to protected local storage. It was not sent to the gateway."
+            captionText = "Report was not saved or submitted."
+            return
+        }
+        errorMessage = nil
         captionText = "Report saved locally. It has NOT been sent to the gateway; the reporting endpoint is not connected."
     }
 
     func blockConversationLocally(_ conversationID: String) {
         interrupt()
-        safetyStore.blockConversation(conversationID)
-        outboxStore.removeAll(for: conversationID)
+        guard safetyStore.blockConversation(conversationID) else {
+            errorMessage = "The local block could not be saved to protected storage. The conversation is NOT blocked."
+            captionText = "Block was not saved."
+            return
+        }
+        let queuedRemoved = outboxStore.removeAll(for: conversationID)
         syncOutboxCount()
-        captionText = "This conversation is blocked on this iPhone only. Unsent messages for it were deleted. A request already sent to the gateway may still be processed; no server-side user block was created."
+        errorMessage = queuedRemoved ? nil : "The local block is active, but queued messages could not be removed. They will be skipped by the retry process."
+        captionText = queuedRemoved
+            ? "This conversation is blocked on this iPhone only. Unsent messages for it were deleted. A request already sent may still be processed; no server-side user block was created."
+            : "This conversation is blocked locally. Some queued items remain protected on this phone and will not be sent while the block remains active."
     }
 
     func unblockConversationLocally(_ conversationID: String) {
-        safetyStore.unblockConversation(conversationID)
+        guard safetyStore.unblockConversation(conversationID) else {
+            errorMessage = "The local block could not be removed from protected storage."
+            return
+        }
+        errorMessage = nil
         captionText = "Local conversation block removed."
     }
 
     func deleteAllLocalData() {
         interrupt()
-        conversations.deleteAll()
-        memoryStore.deleteAll()
-        outboxStore.clear()
-        safetyStore.clear()
+        let historyRemoved = conversations.deleteAll()
+        let memoryRemoved = memoryStore.deleteAll()
+        let outboxRemoved = outboxStore.clear()
+        let safetyRemoved = safetyStore.clear()
+        let tokenRemoved = gateway.forgetDevice()
         outboxReconnectTask?.cancel()
         outboxReconnectTask = nil
-        gateway.forgetDevice()
         gatewayConnected = false
         gatewayLabel = "Not paired"
         pendingOutboxCount = 0
         memoryEnabled = false
         UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
-        try? ChyrenLocalDataPurger.purge(
-            fileStore: .shared,
-            temporaryDirectory: FileManager.default.temporaryDirectory,
-            clearCaches: { URLCache.shared.removeAllCachedResponses() }
-        )
+
+        var transientRemovalSucceeded = false
+        do {
+            _ = try ChyrenLocalDataPurger.purge(
+                fileStore: .shared,
+                temporaryDirectory: FileManager.default.temporaryDirectory,
+                clearCaches: { URLCache.shared.removeAllCachedResponses() }
+            )
+            transientRemovalSucceeded = true
+        } catch {
+            errorMessage = "The local-data purge could not remove every protected file: \(error.localizedDescription)"
+        }
+
         lastUserText = ""
         lastAssistantText = ""
-        errorMessage = nil
-        captionText = "All Chyren local data has been cleared from this iPhone. The gateway's server-side ledger was not deleted."
         state = .offline
+        guard historyRemoved && memoryRemoved && outboxRemoved && safetyRemoved && tokenRemoved && transientRemovalSucceeded else {
+            if errorMessage == nil {
+                errorMessage = "Chyren could not verify deletion of every local store or the paired Keychain token."
+            }
+            captionText = "Local deletion is incomplete. Do not assume all Chyren data was removed from this iPhone; retry and inspect device storage. The gateway's server-side ledger was not deleted."
+            return
+        }
+        errorMessage = nil
+        captionText = "All Chyren local data was removed from this iPhone, including the local paired token. The gateway's server-side ledger and token were NOT deleted or revoked."
     }
 
     func exportDataURL() -> URL? {
