@@ -127,11 +127,14 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         self.outboxStore = outboxStore
         self.memoryStore = memoryStore
         self.safetyStore = safetyStore ?? LocalSafetyStore()
-        memoryEnabled = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? LocalMemoryConsentPolicy.defaultEnabled
-        if !memoryEnabled { memoryStore.deleteAll() }
+        let memoryWasEnabled = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? LocalMemoryConsentPolicy.defaultEnabled
+        memoryEnabled = memoryWasEnabled
         state = .paused
         microphonePermission = AVAudioSession.sharedInstance().recordPermission
         super.init()
+        if !memoryWasEnabled, !memoryStore.deleteAll() {
+            errorMessage = "Local memory is off, but Chyren could not verify deletion of the previous protected memory file."
+        }
         installAudioSessionObservers()
         pendingOutboxCount = outboxStore.pending.count
         if !gateway.isPaired { state = .offline }
