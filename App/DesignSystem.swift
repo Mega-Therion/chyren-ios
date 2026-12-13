@@ -1,5 +1,10 @@
 import SwiftUI
 
+enum AvatarState: String, CaseIterable, Identifiable {
+    case listening, thinking, speaking, paused, offline
+    var id: String { rawValue }
+}
+
 enum ChyrenTheme {
     static let void = Color(hex: 0x060605)
     static let surface = Color(hex: 0x11110F)
