@@ -240,8 +240,11 @@ final class GatewayClient: GatewayServicing {
               clip.model == "kokoro-v1.0 (onnx, int8)", clip.voice == voice else {
             throw GatewayClientError.unverifiedSpeechVoice
         }
-        guard clip.videoMimeType.lowercased() == "video/mp4",
+        // 24 MiB decoded MP4 cap; reject oversized base64 before allocating the video buffer.
+        guard clip.videoBase64.utf8.count <= 32 * 1024 * 1024,
+              clip.videoMimeType.lowercased() == "video/mp4",
               let data = Data(base64Encoded: clip.videoBase64), !data.isEmpty,
+              data.count <= 24 * 1024 * 1024,
               let audio = Data(base64Encoded: clip.audioBase64), !audio.isEmpty,
               clip.durationMs.isFinite, clip.durationMs > 0 else {
             throw GatewayClientError.invalidSpeechVideo
