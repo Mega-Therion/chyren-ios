@@ -68,6 +68,22 @@ public struct VoiceLatencyLedger: Sendable {
     }
 }
 
+
+public enum VoiceStageDeadline: String, CaseIterable, Sendable {
+    case sttFinal, gatewayReply, firstVideo, firstAudio, videoChunk, audioChunk
+
+    public var seconds: Double {
+        switch self {
+        case .sttFinal: return 20
+        case .gatewayReply: return 45
+        case .firstVideo: return 2
+        case .firstAudio: return 12
+        case .videoChunk: return 25
+        case .audioChunk: return 15
+        }
+    }
+}
+
 public enum AvatarFallbackPolicy {
     public enum Surface: Equatable, Sendable { case idleLoop, canonicalPortrait, speechVideo }
     public static func surface(videoAvailable: Bool, reduceMotion: Bool, playbackFailed: Bool) -> Surface {
