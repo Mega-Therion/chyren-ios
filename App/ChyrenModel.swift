@@ -325,6 +325,37 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     private func syncOutboxCount() {
         pendingOutboxCount = outboxStore.pending.count
+        if pendingOutboxCount == 0 {
+            outboxReconnectTask?.cancel()
+            outboxReconnectTask = nil
+        } else if !gatewayConnected {
+            startOutboxReconnectMonitor()
+        }
+    }
+
+    func startOutboxReconnectMonitor() {
+        guard outboxReconnectTask == nil, pendingOutboxCount > 0, !gatewayConnected else { return }
+        outboxReconnectTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                guard self.pendingOutboxCount > 0, !self.gatewayConnected else {
+                    self.outboxReconnectTask = nil
+                    return
+                }
+                if !self.isBusy && !self.isRecording {
+                    await self.refreshConnection()
+                }
+                guard self.pendingOutboxCount > 0, !self.gatewayConnected else {
+                    self.outboxReconnectTask = nil
+                    return
+                }
+                do {
+                    try await Task.sleep(nanoseconds: 30_000_000_000)
+                } catch {
+                    return
+                }
+            }
+        }
     }
 
     private func isRetryableGatewayFailure(_ error: Error) -> Bool {
