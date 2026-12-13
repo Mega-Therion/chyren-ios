@@ -159,7 +159,9 @@ struct AvatarView: View {
                         model.saveMemoryEntry(title: title, content: content, editingID: selectedMemoryEntry?.id)
                     },
                     onDelete: {
-                        if let entry = selectedMemoryEntry { model.deleteMemoryEntry(id: entry.id) }
+                        guard let entry = selectedMemoryEntry else { return false }
+                        let deleted = model.deleteMemoryEntry(id: entry.id)
+                        return deleted
                     }
                 )
             case .crew:
