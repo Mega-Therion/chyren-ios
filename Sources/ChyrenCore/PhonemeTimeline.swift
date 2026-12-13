@@ -43,6 +43,28 @@ public enum PhonemeTimeline {
         return spans[index]
     }
 
+    /// Returns the interval's normalized horizontal bounds within the complete
+    /// audio timeline. This preserves real duration and silence gaps in the graph.
+    public static func normalizedBounds(
+        for span: SpeechSpan,
+        timelineStartMs: Double,
+        timelineEndMs: Double
+    ) -> ClosedRange<Double>? {
+        guard timelineStartMs.isFinite,
+              timelineEndMs.isFinite,
+              timelineEndMs > timelineStartMs,
+              span.startMs.isFinite,
+              span.endMs.isFinite,
+              span.endMs > span.startMs,
+              span.startMs >= timelineStartMs,
+              span.endMs <= timelineEndMs else { return nil }
+        let duration = timelineEndMs - timelineStartMs
+        let start = (span.startMs - timelineStartMs) / duration
+        let end = (span.endMs - timelineStartMs) / duration
+        guard start.isFinite, end.isFinite, start >= 0, end <= 1, end > start else { return nil }
+        return start...end
+    }
+
     public static func validated(_ spans: [SpeechSpan]) -> [SpeechSpan] {
         spans
             .filter { $0.startMs.isFinite && $0.endMs.isFinite && $0.startMs >= 0 && $0.endMs > $0.startMs }
