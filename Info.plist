@@ -23,12 +23,9 @@
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Chyren records audio only while the Listening state is visible and only when you press and hold to speak.</string>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsLocalNetworking</key>
-        <true/>
-    </dict>
+    <string>Chyren records your voice only while you press and hold to speak. The recording is sent to your paired HTTPS gateway for speech transcription.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Chyren uses Face ID only when you enable the optional app lock. Authentication is handled by iOS and biometric data is not accessed by Chyren.</string>
     <key>UIAppFonts</key>
     <array>
         <string>fonts/Archivo[wdth,wght].ttf</string>
