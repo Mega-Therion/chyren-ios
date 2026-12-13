@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import Combine
+import os
 
 enum AppSheet: String, Identifiable, Equatable {
     case menu, chatHome, memory, ledgerEntry, crew, portal, privacy, settings, typed, outbox
@@ -31,6 +32,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var memoryStore: MemoryStore
     @Published var memoryEnabled: Bool
     @Published var pendingOutboxCount = 0
+    @Published var voiceTurnPhase: VoiceTurnPhase = .idle
+    @Published var speechVideoPlayer: AVQueuePlayer?
+    @Published var forcePortraitFallback = false
 
     let gateway: GatewayServicing
     let conversations: ConversationStore
@@ -49,11 +53,23 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var playbackOffsetMs = 0.0
     private var speechSynthesisFinished = false
     private var speechSynthesisTask: Task<Void, Never>?
+    private var videoSynthesisTask: Task<Void, Never>?
+    private var videoItemObserver: NSObjectProtocol?
+    private var videoTimeObserver: Any?
+    private var videoItemFiles: [ObjectIdentifier: URL] = [:]
+    private var videoSynthesisFinished = false
+    private var pendingAudioFallbackChunks: [String]?
+    private var videoPlaybackOffsetMs = 0.0
 
     private var turnTask: Task<Void, Never>?
     private var pushToTalkHeld = false
-    private var activeOperationID = UUID()
-    private var activeSpeechOperationID: UUID?
+    private var operationGate = TurnGenerationGate()
+    private var activeOperationID: UInt64 { operationGate.current }
+    private var activeSpeechOperationID: UInt64?
+    private var voiceStateMachine = VoiceTurnStateMachine()
+    private var latencyLedger = VoiceLatencyLedger()
+    private let voiceLogger = Logger(subsystem: "com.megatherion.chyren", category: "voice-latency")
+    private var audioObservers: [NSObjectProtocol] = []
 
     var activeConversationID: String { conversations.ensureActiveConversationID() }
     var outboxTargetsCurrentGateway: Bool {
@@ -102,6 +118,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         state = .paused
         microphonePermission = AVAudioSession.sharedInstance().recordPermission
         super.init()
+        installAudioSessionObservers()
         pendingOutboxCount = outboxStore.pending.count
         if !gateway.isPaired { state = .offline }
     }
@@ -179,15 +196,16 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             return
         }
         errorMessage = nil
-        let operationID = UUID()
-        activeOperationID = operationID
-        Task {
+        let operationID = operationGate.begin()
+        beginVoiceMetrics()
+        turnTask = Task {
             let granted = await requestMicrophoneAccess()
             guard self.activeOperationID == operationID, self.pushToTalkHeld else { return }
             guard granted else {
                 self.pushToTalkHeld = false
                 errorMessage = "Microphone access is off. Allow it in Settings to speak to Chyren."
                 state = .paused
+                transitionVoice(to: .error)
                 return
             }
             do {
@@ -209,6 +227,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 recordingURL = url
                 isRecording = true
                 state = .listening
+                forcePortraitFallback = false
+                transitionVoice(to: .listening)
+                markLatency(.micStarted, turnID: operationID)
                 captionText = "Listening. Release to send your turn."
             } catch {
                 guard self.activeOperationID == operationID else { return }
@@ -216,6 +237,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 errorMessage = error.localizedDescription
                 state = .offline
+                transitionVoice(to: .error)
             }
         }
     }
@@ -234,6 +256,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
         recordingURL = nil
         state = .thinking
+        transitionVoice(to: .thinking)
         captionText = "Transcribing your turn…"
         turnTask?.cancel()
         let operationID = activeOperationID
@@ -265,8 +288,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
         turnTask?.cancel()
         speechSynthesisTask?.cancel()
-        let operationID = UUID()
-        activeOperationID = operationID
+        videoSynthesisTask?.cancel()
+        let operationID = operationGate.begin()
+        beginVoiceMetrics()
+        transitionVoice(to: .thinking)
         activeSpeechOperationID = nil
         turnTask = Task { await processText(clean, operationID: operationID, conversationID: conversationID) }
     }
@@ -275,15 +300,21 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         defer { try? FileManager.default.removeItem(at: url) }
         do {
             let data = try Data(contentsOf: url)
-            let transcript = try await gateway.transcribe(audio: data)
+            let transcript = try await withStageTimeout(seconds: 20, stage: "STT final") {
+                try await self.gateway.transcribe(audio: data)
+            }
             try Task.checkCancellation()
-            guard activeOperationID == operationID else { return }
+            guard operationGate.accepts(operationID) else { return }
+            markLatency(.sttFinal, turnID: operationID)
             lastUserText = transcript
             conversations.append(role: "user", text: transcript, to: activeConversationID)
             captionText = transcript
-            let reply = try await gateway.chat(transcript, threadId: activeConversationID)
+            let reply = try await withStageTimeout(seconds: 45, stage: "gateway response") {
+                try await self.gateway.chat(transcript, threadId: self.activeConversationID)
+            }
             try Task.checkCancellation()
-            guard activeOperationID == operationID else { return }
+            guard operationGate.accepts(operationID) else { return }
+            markLatency(.gatewayReply, turnID: operationID)
             let answer = reply.spokenText
             lastAssistantText = answer
             conversations.append(role: "assistant", text: answer, to: activeConversationID)
@@ -295,6 +326,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             guard activeOperationID == operationID else { return }
             errorMessage = error.localizedDescription
             state = .offline
+            transitionVoice(to: .error)
             captionText = "The turn did not complete. Your saved conversation is still here."
         }
     }
@@ -308,9 +340,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         conversations.append(role: "user", text: text, to: conversationID)
         captionText = "Thinking…"
         do {
-            let reply = try await gateway.chat(text, threadId: conversationID)
+            let reply = try await withStageTimeout(seconds: 45, stage: "gateway response") {
+                try await self.gateway.chat(text, threadId: conversationID)
+            }
             try Task.checkCancellation()
-            guard activeOperationID == operationID else { return }
+            guard operationGate.accepts(operationID) else { return }
+            markLatency(.gatewayReply, turnID: operationID)
             let answer = reply.spokenText
             guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
             lastAssistantText = answer
@@ -332,6 +367,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             } else {
                 errorMessage = error.localizedDescription
                 state = .offline
+                transitionVoice(to: .error)
                 captionText = "The gateway could not complete that turn."
             }
         }
@@ -401,7 +437,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     func setAppActive(_ active: Bool) {
         appIsActive = active
-        if !active { stopOutboxReconnectMonitor() }
+        if !active {
+            stopOutboxReconnectMonitor()
+            if isRecording || isBusy { interrupt() }
+        } else {
+            refreshMicrophonePermissionStatus()
+        }
     }
 
     func stopOutboxReconnectMonitor() {
