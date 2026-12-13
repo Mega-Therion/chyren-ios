@@ -1226,12 +1226,14 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         captionText = "The local report draft was deleted. No server report had been submitted."
     }
 
-    func deleteMemoryEntry(id: String) {
+    @discardableResult
+    func deleteMemoryEntry(id: String) -> Bool {
         guard memoryStore.delete(id: id) else {
             errorMessage = "Chyren could not verify deletion of that protected memory entry."
-            return
+            return false
         }
         errorMessage = nil
+        return true
     }
 
     func deleteSavedMemory() {
