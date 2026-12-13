@@ -8,7 +8,8 @@
 - Bundled Archivo and Geist variable fonts with their SIL Open Font Licenses.
 - First-run AI disclosure, microphone purpose string, privacy manifest, Keychain pairing token, and HTTPS gateway validation.
 - Voice input, Whisper transcription, chat request, Kokoro speech queue, captions, and timed phoneme graph.
-- Local memory export/delete with explicit separation from the server-side ledger.
+- Local memory is disabled by default and stores only user-approved notes or replies; chat history is a separate local cache. Combined JSON export and separate deletion controls are provided.
+- Meet Chyren onboarding, menu, chat-home prompts/recent conversations, typed chat, memory ledger entries, privacy controls, and honest Crew/Portal integration boundaries.
 - VoiceOver labels, scalable fonts, and Reduce Motion behavior.
 - CI workflow for portable Swift tests and macOS Xcode simulator builds.
 
@@ -32,4 +33,4 @@
 6. **Design-source parity:** The 22-screen Stitch export is present at `design/stitch_chyren_sovereign_companion_ui.zip` and is being inspected. Full screen-by-screen parity remains open until that review is complete.
 7. **Owner approval:** No TestFlight upload, App Store submission, purchase setup, or paid service activation is authorized by this task.
 
-The currently available implementation scope is committed for review, but the 22-screen Stitch export was not available for parity verification. The repository is not represented as App Store-approved or submission-ready until the release gates above are closed.
+The Stitch archive has been extracted and reviewed. The native app now implements the core avatar, chat, memory, privacy, menu, and workspace flows. Some Stitch screens are release/process artifacts rather than in-app screens, and crew member administration remains unavailable because the current mobile gateway exposes no verified invite/member API. The repository is not represented as App Store-approved or submission-ready until the release gates above are closed.
