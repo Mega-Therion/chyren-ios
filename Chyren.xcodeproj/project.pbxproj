@@ -148,6 +148,7 @@
       buildPhases = (
         000000000000000000000048 /* Sources */,
         000000000000000000000035 /* Frameworks */,
+        000000000000000000000056 /* Generate canonical app icon */,
         000000000000000000000049 /* Resources */
       );
       buildRules = ();
@@ -181,6 +182,25 @@
       targets = (000000000000000000000046 /* Chyren */);
     };
 /* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+    000000000000000000000056 /* Generate canonical app icon */ = {
+      isa = PBXShellScriptBuildPhase;
+      buildActionMask = 2147483647;
+      files = ();
+      inputFileListPaths = ();
+      inputPaths = (
+        "$(SRCROOT)/assets/canonical/Portrait_subject_looking_at_camera_33a59cd1_2K.jpg",
+        "$(SRCROOT)/scripts/generate_app_icon.swift"
+      );
+      name = "Generate canonical app icon";
+      outputFileListPaths = ();
+      outputPaths = ("$(SRCROOT)/Assets.xcassets/AppIcon.appiconset/AppIcon.png");
+      runOnlyForDeploymentPostprocessing = 0;
+      shellPath = /bin/bash;
+      shellScript = "set -euo pipefail\\nswift \"$SRCROOT/scripts/generate_app_icon.swift\" \"$SRCROOT\"\\n";
+    };
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXResourcesBuildPhase section */
     000000000000000000000049 /* Resources */ = {
@@ -245,6 +265,7 @@
     000000000000000000000054 /* Debug target settings */ = {
       isa = XCBuildConfiguration;
       buildSettings = {
+        ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
         CODE_SIGN_STYLE = Automatic;
         CURRENT_PROJECT_VERSION = 1;
         ENABLE_PREVIEWS = YES;
