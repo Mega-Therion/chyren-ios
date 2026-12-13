@@ -43,6 +43,8 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
 
     private var turnTask: Task<Void, Never>?
     private var pushToTalkHeld = false
+    private var activeOperationID = UUID()
+    private var activeSpeechOperationID: UUID?
 
     var activeConversationID: String { conversations.ensureActiveConversationID() }
     var activeSpan: SpeechSpan? {
@@ -117,9 +119,11 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
             return
         }
         errorMessage = nil
+        let operationID = UUID()
+        activeOperationID = operationID
         Task {
             let granted = await requestMicrophonePermission()
-            guard self.pushToTalkHeld else { return }
+            guard self.activeOperationID == operationID, self.pushToTalkHeld else { return }
             guard granted else {
                 self.pushToTalkHeld = false
                 errorMessage = "Microphone access is off. Allow it in Settings to speak to Chyren."
@@ -147,6 +151,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
                 state = .listening
                 captionText = "Listening. Release to send your turn."
             } catch {
+                guard self.activeOperationID == operationID else { return }
                 self.pushToTalkHeld = false
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 errorMessage = error.localizedDescription
@@ -171,41 +176,51 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         state = .thinking
         captionText = "Transcribing your turn…"
         turnTask?.cancel()
-        turnTask = Task { await processVoiceRecording(at: url) }
+        let operationID = activeOperationID
+        turnTask = Task { await processVoiceRecording(at: url, operationID: operationID) }
     }
 
     func sendText(_ text: String) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !isBusy, !isRecording else { return }
         turnTask?.cancel()
-        turnTask = Task { await processText(clean) }
+        speechSynthesisTask?.cancel()
+        let operationID = UUID()
+        activeOperationID = operationID
+        activeSpeechOperationID = nil
+        turnTask = Task { await processText(clean, operationID: operationID) }
     }
 
-    private func processVoiceRecording(at url: URL) async {
+    private func processVoiceRecording(at url: URL, operationID: UUID) async {
         defer { try? FileManager.default.removeItem(at: url) }
         do {
             let data = try Data(contentsOf: url)
             let transcript = try await gateway.transcribe(audio: data)
             try Task.checkCancellation()
+            guard activeOperationID == operationID else { return }
             lastUserText = transcript
             conversations.append(role: "user", text: transcript, to: activeConversationID)
             captionText = transcript
             let reply = try await gateway.chat(transcript, threadId: activeConversationID)
             try Task.checkCancellation()
+            guard activeOperationID == operationID else { return }
             let answer = reply.spokenText
             lastAssistantText = answer
             conversations.append(role: "assistant", text: answer, to: activeConversationID)
-            await speak(answer)
+            await speak(answer, operationID: operationID)
         } catch is CancellationError {
+            guard activeOperationID == operationID else { return }
             state = .paused
         } catch {
+            guard activeOperationID == operationID else { return }
             errorMessage = error.localizedDescription
             state = .offline
             captionText = "The turn did not complete. Your saved conversation is still here."
         }
     }
 
-    private func processText(_ text: String) async {
+    private func processText(_ text: String, operationID: UUID) async {
+        guard activeOperationID == operationID else { return }
         state = .thinking
         errorMessage = nil
         lastUserText = text
@@ -214,23 +229,27 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         do {
             let reply = try await gateway.chat(text, threadId: activeConversationID)
             try Task.checkCancellation()
+            guard activeOperationID == operationID else { return }
             let answer = reply.spokenText
             lastAssistantText = answer
             conversations.append(role: "assistant", text: answer, to: activeConversationID)
-            await speak(answer)
+            await speak(answer, operationID: operationID)
         } catch is CancellationError {
+            guard activeOperationID == operationID else { return }
             state = .paused
         } catch {
+            guard activeOperationID == operationID else { return }
             errorMessage = error.localizedDescription
             state = .offline
             captionText = "The gateway could not complete that turn."
         }
     }
 
-    private func speak(_ text: String) async {
-        guard !Task.isCancelled else { return }
+    private func speak(_ text: String, operationID: UUID) async {
+        guard !Task.isCancelled, activeOperationID == operationID else { return }
         speechSynthesisTask?.cancel()
         speechSynthesisTask = nil
+        activeSpeechOperationID = operationID
         state = .thinking
         captionText = "Preparing Chyren's voice…"
         spans = []
@@ -245,6 +264,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
             guard let firstChunk = chunks.first else { throw GatewayClientError.emptyAnswer }
             let firstClip = try await gateway.speak(firstChunk)
             try Task.checkCancellation()
+            guard activeOperationID == operationID else { return }
             guard let firstAudio = Data(base64Encoded: firstClip.audioBase64) else {
                 throw GatewayClientError.invalidAudio
             }
@@ -262,23 +282,27 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
             ensurePlaybackTimer()
 
             if chunks.count > 1 {
-                speechSynthesisTask = Task { await self.synthesizeRemaining(Array(chunks.dropFirst())) }
+                speechSynthesisTask = Task { await self.synthesizeRemaining(Array(chunks.dropFirst()), operationID: operationID) }
             }
         } catch is CancellationError {
-            finishSpeech()
+            guard activeOperationID == operationID else { return }
+            finishSpeech(expectedOperationID: operationID)
         } catch {
+            guard activeOperationID == operationID else { return }
             errorMessage = error.localizedDescription
-            finishSpeech()
+            finishSpeech(expectedOperationID: operationID)
             state = .offline
         }
     }
 
-    private func synthesizeRemaining(_ chunks: [String]) async {
+    private func synthesizeRemaining(_ chunks: [String], operationID: UUID) async {
+        guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
         do {
             for chunk in chunks {
                 try Task.checkCancellation()
                 let clip = try await gateway.speak(chunk)
                 try Task.checkCancellation()
+                guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
                 guard let audio = Data(base64Encoded: clip.audioBase64) else {
                     throw GatewayClientError.invalidAudio
                 }
@@ -296,25 +320,29 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
                     ensurePlaybackTimer()
                 }
             }
+            guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
             speechSynthesisFinished = true
             speechSynthesisTask = nil
             if player == nil && currentSpeechSegment >= speechQueue.count {
-                finishSpeech()
+                finishSpeech(expectedOperationID: operationID)
             }
         } catch is CancellationError {
-            finishSpeech()
+            guard activeOperationID == operationID else { return }
+            finishSpeech(expectedOperationID: operationID)
         } catch {
+            guard activeOperationID == operationID else { return }
             errorMessage = error.localizedDescription
-            finishSpeech()
+            finishSpeech(expectedOperationID: operationID)
             state = .offline
         }
     }
 
     private func startNextSpeechSegment() throws {
+        guard activeSpeechOperationID == activeOperationID else { return }
         guard speechQueue.indices.contains(currentSpeechSegment) else {
             player = nil
             if speechSynthesisFinished {
-                finishSpeech()
+                finishSpeech(expectedOperationID: activeOperationID)
             } else {
                 state = .thinking
             }
@@ -337,7 +365,8 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         playbackTimer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
-                guard let currentPlayer = self.player else {
+                guard self.activeSpeechOperationID == self.activeOperationID,
+                      let currentPlayer = self.player else {
                     self.activeSpanIndex = nil
                     return
                 }
@@ -347,7 +376,8 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         }
     }
 
-    private func finishSpeech() {
+    private func finishSpeech(expectedOperationID: UUID? = nil) {
+        if let expectedOperationID, activeOperationID != expectedOperationID { return }
         playbackTimer?.invalidate()
         playbackTimer = nil
         player?.stop()
@@ -357,6 +387,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         playbackOffsetMs = 0
         speechSynthesisFinished = true
         speechSynthesisTask = nil
+        activeSpeechOperationID = nil
         activeSpanIndex = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         state = gatewayConnected ? .paused : .offline
@@ -364,6 +395,8 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
 
     func interrupt() {
         pushToTalkHeld = false
+        activeOperationID = UUID()
+        activeSpeechOperationID = nil
         speechSynthesisTask?.cancel()
         speechSynthesisTask = nil
         turnTask?.cancel()
@@ -427,7 +460,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
     }
 
     func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-        guard isRecording else { return }
+        guard recorder === self.recorder, isRecording else { return }
         if flag {
             endPushToTalk()
         } else {
@@ -443,9 +476,10 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        guard player === self.player, activeSpeechOperationID == activeOperationID else { return }
         guard flag else {
             errorMessage = "Chyren's audio playback stopped unexpectedly."
-            finishSpeech()
+            finishSpeech(expectedOperationID: activeOperationID)
             state = .offline
             return
         }
