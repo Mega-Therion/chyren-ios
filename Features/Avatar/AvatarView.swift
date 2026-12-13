@@ -61,6 +61,13 @@ struct AvatarView: View {
                                 Button("View outbox · \(model.pendingOutboxCount) waiting") { model.activeSheet = .outbox }
                                     .font(.caption.weight(.semibold))
                             }
+                            if !model.gateway.isPaired {
+                                Button("Pair device") { model.activeSheet = .settings }
+                                    .font(.caption.weight(.semibold))
+                            } else if !model.gatewayConnected {
+                                Button("Retry connection") { Task { await model.refreshConnection() } }
+                                    .font(.caption.weight(.semibold))
+                            }
                             Button("Type instead") { model.activeSheet = .typed }
                                 .font(.caption.weight(.semibold))
                         }
