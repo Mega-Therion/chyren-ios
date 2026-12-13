@@ -3,7 +3,7 @@ import AVFoundation
 import Combine
 
 enum AppSheet: String, Identifiable, Equatable {
-    case memory, crew, portal, settings, typed
+    case menu, memory, ledgerEntry, crew, portal, privacy, settings, typed
     var id: String { rawValue }
 }
 
@@ -27,6 +27,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var spans: [SpeechSpan] = []
     @Published var activeSpanIndex: Int?
     @Published var isPairing = false
+    @Published var microphonePermission: AVAudioSession.RecordPermission = .undetermined
     @Published var memoryStore = MemoryStore()
     @Published var memoryEnabled: Bool = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? false
 
@@ -66,6 +67,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     override init() {
         state = .paused
+        microphonePermission = AVAudioSession.sharedInstance().recordPermission
         super.init()
         if !gateway.isPaired { state = .offline }
     }
@@ -124,7 +126,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let operationID = UUID()
         activeOperationID = operationID
         Task {
-            let granted = await requestMicrophonePermission()
+            let granted = await requestMicrophoneAccess()
             guard self.activeOperationID == operationID, self.pushToTalkHeld else { return }
             guard granted else {
                 self.pushToTalkHeld = false
@@ -494,6 +496,25 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     func exportDataURL() -> URL? {
         try? conversations.exportURL(memoryEntries: memoryStore.entries)
+    }
+
+    var microphonePermissionLabel: String {
+        switch microphonePermission {
+        case .granted: return "Allowed"
+        case .denied: return "Denied"
+        case .undetermined: return "Not requested"
+        @unknown default: return "Unknown"
+        }
+    }
+
+    func refreshMicrophonePermissionStatus() {
+        microphonePermission = AVAudioSession.sharedInstance().recordPermission
+    }
+
+    func requestMicrophoneAccess() async -> Bool {
+        let granted = await requestMicrophonePermission()
+        microphonePermission = granted ? .granted : .denied
+        return granted
     }
 
     private func requestMicrophonePermission() async -> Bool {
