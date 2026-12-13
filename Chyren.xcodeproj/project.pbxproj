@@ -198,7 +198,7 @@
       outputPaths = ("$(SRCROOT)/Assets.xcassets/AppIcon.appiconset/AppIcon.png");
       runOnlyForDeploymentPostprocessing = 0;
       shellPath = /bin/bash;
-      shellScript = "set -euo pipefail\\nswift \"$SRCROOT/scripts/generate_app_icon.swift\" \"$SRCROOT\"\\n";
+      shellScript = "set -euo pipefail\nswift \"$SRCROOT/scripts/generate_app_icon.swift\" \"$SRCROOT\"\n";
     };
 /* End PBXShellScriptBuildPhase section */
 
@@ -288,6 +288,7 @@
     000000000000000000000055 /* Release target settings */ = {
       isa = XCBuildConfiguration;
       buildSettings = {
+        ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
         CODE_SIGN_STYLE = Automatic;
         CURRENT_PROJECT_VERSION = 1;
         ENABLE_PREVIEWS = YES;
