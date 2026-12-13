@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import LocalAuthentication
 
 struct MemorySheet: View {
     @ObservedObject var memoryStore: MemoryStore
@@ -411,6 +412,7 @@ struct SettingsSheet: View {
     @State private var showDeleteMemory = false
     @State private var showDeleteHistory = false
     @State private var exportURL: URL?
+    @AppStorage("chyren.biometric-lock.enabled") private var biometricLockEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -476,6 +478,28 @@ struct SettingsSheet: View {
                     Button("Clear chat history", role: .destructive) { showDeleteHistory = true }
                 } footer: {
                     Text("Saved memory is local and opt-in. Chat history is a separate local cache. Neither action erases the gateway's server-side ledger.")
+                }
+
+                Section("Security") {
+                    Toggle("Require Face ID, Touch ID or passcode", isOn: Binding(
+                        get: { biometricLockEnabled },
+                        set: { enabled in
+                            if enabled {
+                                let context = LAContext()
+                                var error: NSError?
+                                guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+                                    model.errorMessage = error?.localizedDescription ?? "Set a device passcode before enabling the app lock."
+                                    return
+                                }
+                                biometricLockEnabled = true
+                            } else {
+                                biometricLockEnabled = false
+                            }
+                        }
+                    ))
+                    Text("When enabled, Chyren locks when the app leaves the foreground and requires device authentication to reopen.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Voice") {
