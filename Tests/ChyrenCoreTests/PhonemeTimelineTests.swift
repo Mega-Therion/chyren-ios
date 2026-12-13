@@ -55,6 +55,16 @@ final class PhonemeTimelineTests: XCTestCase {
         XCTAssertTrue(joined.contains("Then continue."))
     }
 
+    func testDecodesFractionalMillisecondBoundariesFromLiveSpeechReceipt() throws {
+        let json = #"{"startMs":70.8,"endMs":141.5,"mouth":"teeth","phoneme":"l","word":"clean"}"#
+        let span = try JSONDecoder().decode(SpeechSpan.self, from: Data(json.utf8))
+        XCTAssertEqual(span.startMs, 70.8, accuracy: 0.0001)
+        XCTAssertEqual(span.endMs, 141.5, accuracy: 0.0001)
+        XCTAssertEqual(span.mouth, "teeth")
+        XCTAssertEqual(span.phoneme, "l")
+        XCTAssertEqual(span.word, "clean")
+    }
+
     func testCodableMatchesGatewayFieldNames() throws {
         let data = try JSONEncoder().encode(spans[0])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
