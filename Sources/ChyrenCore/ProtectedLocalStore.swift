@@ -67,9 +67,19 @@ public final class ProtectedLocalStore {
         try saveData(Data(value.utf8), forKey: key)
     }
 
-    public func removeData(forKey key: String) {
-        try? fileManager.removeItem(at: fileURL(forKey: key))
-        defaults.removeObject(forKey: key)
+    @discardableResult
+    public func removeData(forKey key: String) -> Bool {
+        do {
+            let url = fileURL(forKey: key)
+            if fileManager.fileExists(atPath: url.path) {
+                try fileManager.removeItem(at: url)
+            }
+            guard !fileManager.fileExists(atPath: url.path) else { return false }
+            defaults.removeObject(forKey: key)
+            return defaults.object(forKey: key) == nil
+        } catch {
+            return false
+        }
     }
 
     public func removeAll() {
