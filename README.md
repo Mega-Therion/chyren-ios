@@ -41,7 +41,7 @@ See [Architecture](docs/ARCHITECTURE.md), [Voice timing](docs/VOICE_TIMING_INTEG
 
 ## Privacy boundaries
 
-Voice capture is user-initiated and foreground-only. The app keeps a device-local chat history and a separate opt-in memory ledger. The ledger is off by default and stores only notes you explicitly add or replies you explicitly save. Export includes both; local deletion never erases the gateway's separate server-side ledger. Pair only with a gateway you trust.
+Voice capture is user-initiated and foreground-only. The app keeps separate device-local chat history, an opt-in memory ledger, and a typed-message outbox for temporary gateway outages. The memory ledger is off by default and stores only notes you explicitly add or replies you explicitly save. Export includes chat history, saved memory and pending messages; clearing chat history also clears unsent messages. Local deletion never erases the gateway's separate server-side ledger. Optional app locking uses device authentication. Pair only with a gateway you trust.
 
 ## Release status
 
