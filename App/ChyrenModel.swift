@@ -764,9 +764,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             }
             speechQueue.append(SpeechAudioSegment(data: firstAudio, spans: validCues, durationMs: firstClip.durationMs))
             if firstClip.voice != "af_heart" {
-                captionText = "Gateway audio received; voice identity is not attested. Avatar remains still."
+                captionText = "Voice identity not attested. The avatar will remain still. \(firstClip.text.isEmpty ? firstChunk : firstClip.text)"
             } else {
-                captionText = firstClip.text.isEmpty ? firstChunk : firstClip.text
+                captionText = "Using the canonical still portrait while Kokoro audio plays. \(firstClip.text.isEmpty ? firstChunk : firstClip.text)"
             }
             markLatency(.firstAudioChunk, turnID: operationID)
             speechSynthesisFinished = chunks.count == 1
@@ -855,7 +855,6 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         state = .speaking
         transitionVoice(to: .speaking)
         markLatency(.firstAudioChunk, turnID: activeOperationID)
-        markLatency(.audibleStart, turnID: activeOperationID)
     }
 
     private func ensurePlaybackTimer() {
@@ -870,6 +869,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 }
                 let audioClock = self.playbackOffsetMs + currentPlayer.currentTime * 1000
                 self.activeSpanIndex = PhonemeTimeline.activeIndex(in: self.spans, at: audioClock)
+                if currentPlayer.isPlaying && currentPlayer.currentTime > 0 {
+                    self.markLatency(.audibleStart, turnID: self.activeOperationID)
+                }
             }
         }
     }
