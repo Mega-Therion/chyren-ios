@@ -420,6 +420,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
         for item in outboxStore.pending {
             guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
+            if safetyStore.isConversationBlocked(item.conversationID) {
+                outboxStore.remove(id: item.id)
+                syncOutboxCount()
+                continue
+            }
             guard item.gatewayBaseURL == gateway.baseURLString else {
                 errorMessage = "This queued message belongs to a different or unknown gateway. Switch back to that gateway or delete the message from the outbox."
                 state = .offline
@@ -1185,7 +1190,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     func blockConversationLocally(_ conversationID: String) {
         interrupt()
         safetyStore.blockConversation(conversationID)
-        captionText = "This conversation is blocked on this iPhone only. No server-side user block was created."
+        outboxStore.removeAll(for: conversationID)
+        syncOutboxCount()
+        captionText = "This conversation is blocked on this iPhone only. Unsent messages for it were deleted. A request already sent to the gateway may still be processed; no server-side user block was created."
     }
 
     func unblockConversationLocally(_ conversationID: String) {
