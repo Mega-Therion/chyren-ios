@@ -94,6 +94,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             gatewayConnected = false
             gatewayLabel = gateway.isPaired ? "Gateway unreachable" : "Not paired"
             if state != .listening && state != .speaking && state != .thinking { state = .offline }
+            startOutboxReconnectMonitor()
         }
     }
 
@@ -276,9 +277,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             guard activeOperationID == operationID else { return }
             if isRetryableGatewayFailure(error) {
                 _ = outboxStore.enqueue(text: text, conversationID: conversationID)
-                syncOutboxCount()
                 gatewayConnected = false
                 gatewayLabel = "Gateway unreachable"
+                syncOutboxCount()
                 errorMessage = nil
                 state = .offline
                 captionText = "Connection lost. Your message is saved locally and will send when the gateway reconnects."
@@ -314,6 +315,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                     errorMessage = nil
                     state = .offline
                     captionText = "The gateway is still unavailable. Your queued messages remain on this device."
+                    startOutboxReconnectMonitor()
                 } else {
                     errorMessage = error.localizedDescription
                     state = .offline
