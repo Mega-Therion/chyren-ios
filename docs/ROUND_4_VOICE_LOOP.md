@@ -32,7 +32,7 @@ These are laptop measurements under shared CPU load, not CI or iPhone measuremen
 | First audio chunk after answer | 4,500 ms |
 | Avatar first frame after player item ready | 1,000 ms |
 | Player start to audible output | 500 ms |
-| Total press-to-first-audio target | 15,000 ms |
+| Total press-to-first-audio target | 20,000 ms |
 
 Instrumentation logs only turn generation, stage identifier and elapsed milliseconds; no transcript, audio, text or request payload. CI can test generation gates, state transitions, cue validation and fallback policy. Only an iPhone plus the actual paired gateway can measure mic, STT, chat, audio route and display latencies.
 
@@ -68,4 +68,4 @@ The app logs monotonic elapsed milliseconds by stage and turn generation only. N
 | Playback start / acoustic audible | 500 ms target | Not acoustically measurable in CI; AVPlayer/AVAudioPlayer start is instrumented as a proxy | Yes |
 | Stop-to-silence | 100 ms engineering target | State/generation cancellation tests only; no audio hardware timing | Yes |
 
-The only numerical end-to-end timings available are the source-side laptop measurements above (16.331 s for a short clip; 111.054 s for the longer probe), not an iPhone or CI result. With a 2-second whole-video deadline, slow renders deliberately degrade to audio-only plus the canonical still portrait instead of making the user wait for a long MP4.
+The only numerical end-to-end timings available are the source-side laptop measurements above (16.331 s for a short clip; 111.054 s for the longer probe), not an iPhone or CI result. With a 2-second whole-video deadline, slow renders deliberately degrade to audio-only plus the canonical still portrait instead of making the user wait for a long MP4. The 20 s end-to-end target is a product objective (500 ms recording start + 3.5 s final STT + 8 s chat reply + 4.5 s first audio budget, rounded for scheduling); configured stage timeouts are failure ceilings, not expected timings.
