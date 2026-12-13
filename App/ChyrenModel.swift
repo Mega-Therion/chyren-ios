@@ -364,6 +364,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
     }
 
+    func stopOutboxReconnectMonitor() {
+        outboxReconnectTask?.cancel()
+        outboxReconnectTask = nil
+    }
+
     func startOutboxReconnectMonitor() {
         guard outboxReconnectTask == nil, pendingOutboxCount > 0, !gatewayConnected, gateway.isPaired else { return }
         outboxReconnectTask = Task { [weak self] in
