@@ -22,7 +22,10 @@ struct ChatReply: Decodable {
     let status: String?
     let ticket: TicketInfo?
 
-    var spokenText: String { (answer ?? response ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    var spokenText: String {
+        let primary = (answer ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return primary.isEmpty ? (response ?? "").trimmingCharacters(in: .whitespacesAndNewlines) : primary
+    }
 }
 
 struct TicketInfo: Decodable {
@@ -177,6 +180,10 @@ final class GatewayClient {
         guard var components = URLComponents(string: baseURLString),
               let scheme = components.scheme?.lowercased(),
               let host = components.host?.lowercased(),
+              components.user == nil,
+              components.password == nil,
+              components.query == nil,
+              components.fragment == nil,
               (scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1", "::1"].contains(host))) else {
             throw GatewayClientError.invalidURL
         }
