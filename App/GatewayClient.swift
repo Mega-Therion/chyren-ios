@@ -77,9 +77,29 @@ enum GatewayClientError: LocalizedError {
     }
 }
 
+/// Narrow gateway boundary so the app model can be exercised with deterministic test services.
+protocol GatewayServicing: AnyObject {
+    var baseURLString: String { get set }
+    var isPaired: Bool { get }
+    func pair(code: String) async throws
+    func forgetDevice()
+    func health() async throws -> GatewayHealth
+    func identity() async throws -> DeviceIdentity
+    func chat(_ message: String, threadId: String) async throws -> ChatReply
+    func transcribe(audio: Data, mimeType: String) async throws -> String
+    func speak(_ text: String) async throws -> SpeechClip
+}
+
+extension GatewayServicing {
+    func transcribe(audio: Data) async throws -> String {
+        try await transcribe(audio: audio, mimeType: "audio/mp4")
+    }
+}
+
 /// Client for the existing Chyren mobile gateway. No provider keys are stored in this app.
-final class GatewayClient {
-    static let defaultURL = "https://mega.tail66dca4.ts.net"
+final class GatewayClient: GatewayServicing {
+    // Customers must configure a gateway they control; never ship the developer's private host.
+    static let defaultURL = ""
     private let urlKey = "chyren.gateway.url"
     private let session: URLSession
 
