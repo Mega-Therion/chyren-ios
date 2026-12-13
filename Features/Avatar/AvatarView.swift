@@ -44,15 +44,33 @@ struct AvatarView: View {
                     }
 
                     if let error = model.errorMessage {
-                        HStack(spacing: 8) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(ChyrenTheme.danger)
-                            Text(error)
-                                .font(.custom("Geist", size: 12, relativeTo: .footnote))
-                                .foregroundStyle(ChyrenTheme.ink)
-                                .fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 8) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(ChyrenTheme.danger)
+                                Text(error)
+                                    .font(.custom("Geist", size: 12, relativeTo: .footnote))
+                                    .foregroundStyle(ChyrenTheme.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            if model.microphonePermission == .denied {
+                                Button("Open Privacy & Permissions") { model.activeSheet = .privacy }
+                                    .font(.caption.weight(.semibold))
+                            }
+                            if model.pendingOutboxCount > 0 {
+                                Button("View outbox · \(model.pendingOutboxCount) waiting") { model.activeSheet = .outbox }
+                                    .font(.caption.weight(.semibold))
+                            }
+                            Button("Type instead") { model.activeSheet = .typed }
+                                .font(.caption.weight(.semibold))
                         }
                         .padding(.horizontal, 20)
+                    } else if model.pendingOutboxCount > 0 && model.state == .offline {
+                        Button("\(model.pendingOutboxCount) message(s) waiting · View outbox") {
+                            model.activeSheet = .outbox
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(ChyrenTheme.warning)
                     }
 
                     controls
@@ -85,7 +103,9 @@ struct AvatarView: View {
                     onCrew: { model.activeSheet = .crew },
                     onPortal: { model.activeSheet = .portal },
                     onPrivacy: { model.activeSheet = .privacy },
-                    onSettings: { model.activeSheet = .settings }
+                    onSettings: { model.activeSheet = .settings },
+                    pendingOutboxCount: model.pendingOutboxCount,
+                    onOutbox: { model.activeSheet = .outbox }
                 )
             case .chatHome:
                 ChatHomeSheet(
@@ -129,6 +149,8 @@ struct AvatarView: View {
                 )
             case .privacy:
                 PrivacyPermissionsSheet(model: model)
+            case .outbox:
+                OutboxSheet(model: model)
             case .settings:
                 SettingsSheet(model: model)
             case .typed:
