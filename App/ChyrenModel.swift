@@ -3,7 +3,7 @@ import AVFoundation
 import Combine
 
 enum AppSheet: String, Identifiable, Equatable {
-    case menu, memory, ledgerEntry, crew, portal, privacy, settings, typed
+    case menu, chatHome, memory, ledgerEntry, crew, portal, privacy, settings, typed
     var id: String { rawValue }
 }
 
