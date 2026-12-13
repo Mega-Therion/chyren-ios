@@ -2,14 +2,15 @@
 
 ## Runtime
 
-- `ChyrenApp` owns one `ChyrenModel` and presents a first-run AI disclosure.
-- `AvatarView` is the full-screen portrait/video home. Memory, Crew/Block, Portal, Settings/Privacy, and typed fallback are sheets.
+- `ChyrenApp` owns one `ChyrenModel`, presents Meet Chyren onboarding/AI disclosure, and optionally locks on background using Face ID, Touch ID or device passcode.
+- `AvatarView` is the full-screen portrait/video home. Menu, Chat Home, Memory/Ledger, Crew/Block, Portal, Settings/Privacy, Outbox, and typed fallback are secondary sheets.
 - `AvatarVideoView` loops the canonical MP4 and switches to the canonical still portrait when Reduce Motion is enabled.
-- `ChyrenModel` owns recording, turn cancellation, chat state, TTS queue, audio playback, and phoneme-clock synchronization.
+- `ChyrenModel` owns recording, turn cancellation, chat state, the typed-message outbox/drain, TTS queue, audio playback, and phoneme-clock synchronization.
 - `GatewayClient` speaks only the existing mobile-gateway contract. It stores no provider keys.
 - `SecureTokenStore` stores the paired-device token in Keychain.
 - `ConversationStore` keeps device-local chat history in UserDefaults; `MemoryStore` keeps a separate opt-in ledger containing only explicitly saved notes/replies. The client never automatically copies conversation turns into saved memory.
-- The combined JSON export includes both stores; the user can delete saved memory and chat history separately.
+- `OutboxStore` persists typed messages while the gateway is unreachable and drains them only after the paired gateway is reachable.
+- The combined JSON export includes chat history, saved memory and pending outbox messages; the user can delete saved memory and chat history/outbox separately.
 - `ChyrenCore` contains platform-independent speech chunking and phoneme timeline logic, covered by Swift Package tests.
 
 ## Verified gateway contract used
@@ -41,7 +42,7 @@ The app does not call an invented endpoint for remote deletion or reporting.
 - `swift test` runs the platform-independent core tests on Linux or macOS.
 - `xcodebuild -project Chyren.xcodeproj -scheme Chyren -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` builds the iOS target on macOS.
 - The build pre-step generates the 1024×1024 app icon from the canonical portrait before asset compilation; the CI workflow runs this pre-step automatically.
-- GitHub Actions runs both test/build jobs for pull requests and pushes.
+- GitHub Actions runs portable Swift tests, stages the Stitch source archive for review, and builds the iOS target on a macOS runner. The workflow is configured for pushes to the feature branch and PRs targeting main.
 
 ## Explicit boundaries
 
