@@ -95,6 +95,16 @@ public enum AvatarVideoBudget {
         return newClipBytes <= maximumQueuedBytes - queuedBytes
     }
 }
+public enum GatewaySafetyDispositionPolicy {
+    /// Explicitly non-allowed or unknown gateway states are withheld.
+    /// A missing value does not prove filtering occurred; it is a gateway contract gap.
+    public static func shouldWithhold(_ disposition: String?) -> Bool {
+        guard let value = disposition?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !value.isEmpty else { return false }
+        return value != "allowed"
+    }
+}
+
 public enum AvatarFallbackPolicy {
     public enum Surface: Equatable, Sendable { case idleLoop, canonicalPortrait, speechVideo }
 
