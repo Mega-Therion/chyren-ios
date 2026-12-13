@@ -1209,14 +1209,16 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         outboxReconnectTask?.cancel()
         outboxReconnectTask = nil
         gateway.forgetDevice()
-        ProtectedLocalStore.shared.removeData(forKey: "chyren.gateway.url")
         gatewayConnected = false
         gatewayLabel = "Not paired"
         pendingOutboxCount = 0
         memoryEnabled = false
         UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
-        URLCache.shared.removeAllCachedResponses()
-        try? ChyrenTemporaryFilePurger.removeOwnedFiles(in: FileManager.default.temporaryDirectory)
+        try? ChyrenLocalDataPurger.purge(
+            fileStore: .shared,
+            temporaryDirectory: FileManager.default.temporaryDirectory,
+            clearCaches: { URLCache.shared.removeAllCachedResponses() }
+        )
         lastUserText = ""
         lastAssistantText = ""
         errorMessage = nil
