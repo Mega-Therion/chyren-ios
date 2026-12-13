@@ -70,10 +70,12 @@ struct TypedChatSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var message: String
     @FocusState private var focused: Bool
+    let onDismiss: () -> Void
 
-    init(model: ChyrenModel, initialPrompt: String? = nil) {
+    init(model: ChyrenModel, initialPrompt: String? = nil, onDismiss: @escaping () -> Void = {}) {
         self.model = model
         self.conversations = model.conversations
+        self.onDismiss = onDismiss
         _message = State(initialValue: initialPrompt ?? "")
     }
 
@@ -188,6 +190,7 @@ struct TypedChatSheet: View {
                 }
             }
             .onAppear { focused = true }
+            .onDisappear { onDismiss() }
         }
     }
 }
