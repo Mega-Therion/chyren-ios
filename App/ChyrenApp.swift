@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 
 @main
 struct ChyrenApp: App {
@@ -8,7 +9,9 @@ struct ChyrenApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if hasSeenDisclosure {
+                if biometricLockEnabled && !isUnlocked {
+                    AppLockView(error: lockError, onUnlock: authenticate)
+                } else if hasSeenDisclosure {
                     AvatarView()
                 } else {
                     MeetChyrenView(model: model) {
@@ -19,6 +22,78 @@ struct ChyrenApp: App {
             }
             .environmentObject(model)
             .preferredColorScheme(.dark)
+            .onAppear {
+                if biometricLockEnabled { authenticate() } else { isUnlocked = true }
+            }
+            .onChange(of: biometricLockEnabled) { _, enabled in
+                if enabled {
+                    isUnlocked = false
+                    authenticate()
+                } else {
+                    isUnlocked = true
+                    lockError = nil
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background && biometricLockEnabled {
+                    isUnlocked = false
+                } else if phase == .active && biometricLockEnabled && !isUnlocked {
+                    authenticate()
+                }
+            }
+        }
+    }
+
+    private func authenticate() {
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            lockError = error?.localizedDescription ?? "Device authentication is not available."
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Chyren") { success, authError in
+            DispatchQueue.main.async {
+                isUnlocked = success
+                lockError = success ? nil : (authError?.localizedDescription ?? "Authentication was not completed.")
+            }
+        }
+    }
+}
+
+private struct AppLockView: View {
+    let error: String?
+    let onUnlock: () -> Void
+
+    var body: some View {
+        ZStack {
+            ChyrenTheme.void.ignoresSafeArea()
+            VStack(spacing: 18) {
+                Image("ChyrenMark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 88, height: 88)
+                Text("Chyren is locked")
+                    .font(.custom("Archivo", size: 26, relativeTo: .title))
+                    .foregroundStyle(ChyrenTheme.ink)
+                Text("Unlock with Face ID, Touch ID, or your device passcode.")
+                    .font(.custom("Geist", size: 14, relativeTo: .body))
+                    .foregroundStyle(ChyrenTheme.muted)
+                    .multilineTextAlignment(.center)
+                if let error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(ChyrenTheme.danger)
+                        .multilineTextAlignment(.center)
+                }
+                Button("Unlock Chyren", action: onUnlock)
+                    .font(.custom("Geist", size: 15, relativeTo: .body).weight(.semibold))
+                    .foregroundStyle(ChyrenTheme.void)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 15)
+                    .background(ChyrenTheme.gold, in: Capsule())
+            }
+            .padding(28)
+            .frame(maxWidth: 420)
         }
     }
 }
