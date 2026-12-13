@@ -55,6 +55,8 @@ struct SpeechClip: Decodable, Sendable {
 
 struct SpeechVideoClip: Decodable, Sendable {
     let text: String
+    let audioBase64: String
+    let audioMimeType: String?
     let videoBase64: String
     let videoMimeType: String
     let durationMs: Double
@@ -237,6 +239,7 @@ final class GatewayClient: GatewayServicing {
         }
         guard clip.videoMimeType.lowercased() == "video/mp4",
               let data = Data(base64Encoded: clip.videoBase64), !data.isEmpty,
+              let audio = Data(base64Encoded: clip.audioBase64), !audio.isEmpty,
               clip.durationMs.isFinite, clip.durationMs > 0 else {
             throw GatewayClientError.invalidSpeechVideo
         }
