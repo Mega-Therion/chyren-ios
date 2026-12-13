@@ -1,4 +1,33 @@
-# Privacy
-- Voice processed for conversation; disclose retention before mic permission.
-- No sale of data. Memory user-visible and deletable.
-- Final policy URL required before submission — owner decision.
+# Chyren iOS privacy notes
+
+Last reviewed: 2026-12-13.
+
+## Data flow
+
+1. The microphone is requested only after the user presses and holds the speak control. The Listening state and microphone indicator are visible during capture. Recording is foreground-only and capped at 90 seconds.
+2. The app records a temporary M4A file and sends it to the paired gateway's `POST /speech/transcribe` endpoint for its configured Whisper service. The temporary file is deleted after the transcription attempt.
+3. The resulting transcript is sent to the paired gateway's `POST /api/chat` endpoint. The gateway maintains its own conversation ledger.
+4. The assistant response is sent to `POST /speech/speak` for the gateway's configured Kokoro `af_heart` voice. Returned audio is played locally; timing spans drive the on-screen phoneme timeline.
+5. A separate device-local transcript cache is stored in UserDefaults and can be exported or deleted in the app.
+
+## Credentials and transport
+
+- The paired-device token is stored in iOS Keychain with device-only accessibility.
+- Provider credentials are not embedded in the app.
+- HTTPS is required for non-local gateways. HTTP is permitted only for localhost development.
+- The user chooses and pairs the gateway. Do not pair with a gateway you do not trust.
+
+## Retention and deletion
+
+Deleting local memory removes only the local cache on this device. It does **not** delete the gateway's separate server-side conversation ledger. The gateway operator's retention and access policies apply to transcripts and chat requests. The iOS app does not currently expose a verified server-ledger deletion endpoint, so it does not claim remote deletion.
+
+Audio is not stored as a local conversation attachment; the temporary recording file is deleted after the transcription attempt. This client does not independently verify the gateway's upstream logging or retention configuration.
+
+## Permissions and tracking
+
+- Microphone access is used for explicit push-to-talk only.
+- No background listening or wake-word service is implemented.
+- No advertising or analytics SDK is included.
+- The app includes a first-run AI disclosure and a privacy link.
+
+The App Store Connect privacy questionnaire must be completed against the actual deployed gateway retention configuration before submission. This document is not a substitute for that review.
