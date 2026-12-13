@@ -95,38 +95,41 @@ struct AvatarView: View {
                     .foregroundStyle(ChyrenTheme.ink)
             }
             Spacer()
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(ChyrenTheme.stateColor(model.state))
-                    .frame(width: 7, height: 7)
-                    .shadow(color: ChyrenTheme.stateColor(model.state).opacity(0.7), radius: 7)
-                Text(model.stateLabel)
-                    .font(.custom("Geist", size: 10, relativeTo: .caption))
-                    .tracking(1.3)
-                    .foregroundStyle(ChyrenTheme.stateColor(model.state))
-                if model.state == .listening {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(ChyrenTheme.cyan)
+            HStack(spacing: 8) {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(ChyrenTheme.stateColor(model.state))
+                        .frame(width: 7, height: 7)
+                        .shadow(color: ChyrenTheme.stateColor(model.state).opacity(0.7), radius: 7)
+                    Text(model.stateLabel)
+                        .font(.custom("Geist", size: 10, relativeTo: .caption))
+                        .tracking(1.3)
+                        .foregroundStyle(ChyrenTheme.stateColor(model.state))
+                    if model.state == .listening {
+                        Image(systemName: "mic.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(ChyrenTheme.cyan)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(.ultraThinMaterial, in: Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Chyren status: \(model.stateLabel)")
+
+                if model.isBusy || model.isRecording {
+                    Button(action: model.interrupt) {
+                        Image(systemName: "stop.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(ChyrenTheme.gold)
+                            .padding(9)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Interrupt Chyren")
+                    .accessibilityHint("Stops current speech or cancels the active turn.")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            if model.isBusy || model.isRecording {
-                Button(action: model.interrupt) {
-                    Image(systemName: "stop.circle.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(ChyrenTheme.gold)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Interrupt Chyren")
-                .accessibilityHint("Stops current speech or cancels the active turn.")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(.ultraThinMaterial, in: Capsule())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Chyren status: \(model.stateLabel)")
         }
     }
 
