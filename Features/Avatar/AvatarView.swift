@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AvatarView: View {
     @EnvironmentObject private var model: ChyrenModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         GeometryReader { geometry in
@@ -29,7 +30,7 @@ struct AvatarView: View {
                         .padding(.horizontal, 22)
                         .padding(.top, 8)
 
-                    Spacer(minLength: geometry.size.height * 0.28)
+                    Spacer(minLength: dynamicTypeSize.isAccessibilitySize ? 8 : geometry.size.height * 0.28)
 
                     captionRail
                         .padding(.horizontal, 18)
@@ -108,6 +109,18 @@ struct AvatarView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(ChyrenTheme.cyan)
                 }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            if model.isBusy || model.isRecording {
+                Button(action: model.interrupt) {
+                    Image(systemName: "stop.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(ChyrenTheme.gold)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Interrupt Chyren")
+                .accessibilityHint("Stops current speech or cancels the active turn.")
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
