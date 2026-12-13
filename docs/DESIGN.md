@@ -30,6 +30,37 @@ The avatar is the primary interface. The canonical MP4 is full-screen and the ca
 - The app is portrait-first and uses system audio routing for speaker/Bluetooth output.
 
 
-## Design-source verification boundary
+## 22-screen Stitch review
 
-The 22-screen Stitch export is present at `design/stitch_chyren_sovereign_companion_ui.zip` in this repository. It is being extracted for screen-by-screen review; the current implementation is based on the written dispatch and canonical asset guide, and visual parity is not claimed until that review is complete.
+The archive at `design/stitch_chyren_sovereign_companion_ui.zip` contains 22 screen exports. The native implementation maps them as follows:
+
+| Stitch screen | Native implementation / disposition |
+|---|---|
+| `meet_chyren` | First-run Meet Chyren onboarding and AI disclosure |
+| `avatar_home_listening` | Full-screen canonical avatar with live Listening state |
+| `avatar_thinking` | Thinking state and caption rail |
+| `avatar_speaking` | Speaking state, captions and phoneme timeline |
+| `avatar_paused_muted` | Paused state and canonical still under Reduce Motion |
+| `avatar_offline_error` | Offline state, local outbox and recovery actions |
+| `voice` | Push-to-talk voice flow; canonical portrait/video replaces the illustrative orb image |
+| `void_state` | Persistent typed-message outbox, retry and local deletion |
+| `menu_sheet` | Native menu sheet |
+| `chat_home_sheet` | Prompt suggestions and recent conversations |
+| `chat_sheet` | Typed chat, transcript bubbles, stop and explicit Save to memory |
+| `typed_fallback_sheet` | Swipe-up typed fallback |
+| `memory_sheet` | Separate opt-in local memory ledger |
+| `ledger_entry` | Add/edit/share/delete a user-approved local memory entry |
+| `crew_sheet` | Crew/Block links and an honest no-members state |
+| `crew_member_detail` | Not implemented: the current mobile gateway exposes no verified crew invite/member API |
+| `portal_chyrho_sheet` | Native Portal hub with links to the existing web portal and companion sheets |
+| `settings_sheet` | Gateway, local data, voice, accessibility and support settings |
+| `privacy_and_permissions` | Microphone permission and opt-in local-memory controls |
+| `error_permission_state` | Permission recovery, Privacy & Permissions, and typed fallback actions |
+| `app_store_readiness` | Release checklist in [APP_STORE.md](APP_STORE.md) |
+| `commercial_release_repo` | Repository/build/release instructions in this README and the docs |
+
+## Parity and implementation boundaries
+
+The HTML exports are visual references; the iOS app is native SwiftUI. The supplied canonical portrait/video assets take precedence over illustrative imagery embedded in Stitch screens. The design system's Onyx, raised-surface, gold, cyan, and typography tokens are applied, and frosted-glass blur treatments were removed.
+
+Crew member administration remains blocked until the gateway exposes a real invite/member contract. The client does not fake collaborator state or report/block success. The phoneme strip follows server-provided spans on the actual audio clock, but it is not a face-blendshape rig and does not claim phoneme-ground-truth accuracy.
