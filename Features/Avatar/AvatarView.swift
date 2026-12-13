@@ -100,7 +100,6 @@ struct AvatarView: View {
                     Circle()
                         .fill(ChyrenTheme.stateColor(model.state))
                         .frame(width: 7, height: 7)
-                        .shadow(color: ChyrenTheme.stateColor(model.state).opacity(0.7), radius: 7)
                     Text(model.stateLabel)
                         .font(.custom("Geist", size: 10, relativeTo: .caption))
                         .tracking(1.3)
@@ -113,7 +112,8 @@ struct AvatarView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(.ultraThinMaterial, in: Capsule())
+                .background(ChyrenTheme.surface, in: Capsule())
+                .overlay(Capsule().stroke(ChyrenTheme.line, lineWidth: 1))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Chyren status: \(model.stateLabel)")
 
@@ -123,7 +123,8 @@ struct AvatarView: View {
                             .font(.system(size: 18))
                             .foregroundStyle(ChyrenTheme.gold)
                             .padding(9)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .background(ChyrenTheme.surface, in: Circle())
+                            .overlay(Circle().stroke(ChyrenTheme.line, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Interrupt Chyren")
@@ -134,7 +135,7 @@ struct AvatarView: View {
     }
 
     private var captionRail: some View {
-        GlassPanel {
+        SurfacePanel {
             VStack(alignment: .leading, spacing: 8) {
                 Eyebrow(text: "LIVE CAPTIONS", color: model.state == .listening ? ChyrenTheme.cyan : ChyrenTheme.gold)
                 Text(model.captionText)
@@ -165,7 +166,6 @@ struct AvatarView: View {
                 .foregroundStyle(ChyrenTheme.void)
                 .frame(width: 190, height: 46)
                 .background(model.isRecording ? ChyrenTheme.cyan : ChyrenTheme.gold, in: Capsule())
-                .shadow(color: (model.isRecording ? ChyrenTheme.cyan : ChyrenTheme.gold).opacity(0.22), radius: 14, y: 4)
                 .contentShape(Capsule())
                 .gesture(
                     LongPressGesture(minimumDuration: 0.28)
