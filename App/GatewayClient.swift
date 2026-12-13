@@ -48,6 +48,20 @@ struct SpeechClip: Decodable {
     let sampleRate: Int
     let durationMs: Double
     let spans: [SpeechSpan]
+    let engine: String?
+    let model: String?
+    let voice: String?
+}
+
+struct SpeechVideoClip: Decodable {
+    let text: String
+    let videoBase64: String
+    let videoMimeType: String
+    let durationMs: Double
+    let spans: [SpeechSpan]?
+    let engine: String?
+    let model: String?
+    let voice: String?
 }
 private struct GatewayFailure: Decodable { let error: String? }
 
@@ -61,6 +75,9 @@ enum GatewayClientError: LocalizedError {
     case invalidPairingCode
     case audioTooLarge
     case textTooLong
+    case invalidSpeechVideo
+    case unverifiedSpeechVoice
+    case stageTimeout(String)
 
     var errorDescription: String? {
         switch self {
@@ -73,6 +90,9 @@ enum GatewayClientError: LocalizedError {
         case .invalidPairingCode: return "Pairing codes must be between 6 and 20 characters."
         case .audioTooLarge: return "That recording is too large to send. Keep voice turns under 90 seconds."
         case .textTooLong: return "The speech service accepts at most 1,200 UTF-16 characters per request."
+        case .invalidSpeechVideo: return "The speech service returned an invalid or empty MP4."
+        case .unverifiedSpeechVoice: return "The gateway did not attest Kokoro af_heart. Lip-sync video was not played."
+        case .stageTimeout(let stage): return "The \(stage) stage timed out. You can retry or use typed chat."
         }
     }
 }
@@ -88,6 +108,7 @@ protocol GatewayServicing: AnyObject {
     func chat(_ message: String, threadId: String) async throws -> ChatReply
     func transcribe(audio: Data, mimeType: String) async throws -> String
     func speak(_ text: String) async throws -> SpeechClip
+    func speakVideo(_ text: String, voice: String) async throws -> SpeechVideoClip
 }
 
 extension GatewayServicing {
@@ -180,13 +201,46 @@ final class GatewayClient: GatewayServicing {
 
     func speak(_ text: String) async throws -> SpeechClip {
         guard text.utf16.count <= 1_200 else { throw GatewayClientError.textTooLong }
-        let clip: SpeechClip = try await request(
-            path: "/speech/speak",
-            method: "POST",
-            body: ["text": text],
-            timeout: 90
-        )
+        let clip: SpeechClip
+        do {
+            clip = try await request(
+                path: "/speech/speak",
+                method: "POST",
+                body: ["text": text, "voice": "af_heart"],
+                timeout: 15
+            )
+        } catch GatewayClientError.http(400, _) {
+            // Older strict gateways accept only {text}; they remain audio-compatible,
+            // but without response metadata the client does not claim voice attestation.
+            clip = try await request(
+                path: "/speech/speak",
+                method: "POST",
+                body: ["text": text],
+                timeout: 15
+            )
+        }
+        if let voice = clip.voice, voice != "af_heart" { throw GatewayClientError.unverifiedSpeechVoice }
         guard Data(base64Encoded: clip.audioBase64) != nil else { throw GatewayClientError.invalidAudio }
+        return clip
+    }
+
+    func speakVideo(_ text: String, voice: String = "af_heart") async throws -> SpeechVideoClip {
+        guard text.utf16.count <= 600 else { throw GatewayClientError.textTooLong }
+        let clip: SpeechVideoClip = try await request(
+            path: "/speech/speak_video",
+            method: "POST",
+            body: ["text": text, "voice": voice],
+            timeout: 30
+        )
+        guard voice == "af_heart", clip.engine == "kokoro", clip.voice == voice else {
+            throw GatewayClientError.unverifiedSpeechVoice
+        }
+        guard clip.videoMimeType.lowercased() == "video/mp4",
+              let data = Data(base64Encoded: clip.videoBase64), !data.isEmpty,
+              clip.durationMs.isFinite, clip.durationMs > 0 else {
+            throw GatewayClientError.invalidSpeechVideo
+        }
+        if let spans = clip.spans { _ = try PhonemeTimeline.validate(spans, durationMs: clip.durationMs) }
         return clip
     }
 
