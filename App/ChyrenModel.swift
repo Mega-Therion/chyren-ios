@@ -741,6 +741,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             queue.pause()
             queue.removeAllItems()
             speechVideoPlayer = nil
+            removeQueuedVideoFiles()
             state = .offline
             transitionVoice(to: .error)
         }
