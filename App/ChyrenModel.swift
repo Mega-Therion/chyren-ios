@@ -10,7 +10,7 @@ enum AppSheet: String, Identifiable, Equatable {
 private struct SpeechAudioSegment {
     let data: Data
     let spans: [SpeechSpan]
-    let durationMs: Int
+    let durationMs: Double
 }
 
 @MainActor
@@ -639,7 +639,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             return
         }
         let fallbackDuration = speechQueue.indices.contains(currentSpeechSegment)
-            ? Double(speechQueue[currentSpeechSegment].durationMs)
+            ? speechQueue[currentSpeechSegment].durationMs
             : 0
         playbackOffsetMs += player.duration > 0 ? player.duration * 1000 : fallbackDuration
         currentSpeechSegment += 1
