@@ -136,14 +136,14 @@ struct MemorySheet: View {
 struct LedgerEntrySheet: View {
     let entry: LocalMemoryEntry?
     let memoryEnabled: Bool
-    let onSave: (String, String) -> Void
-    let onDelete: () -> Void
+    let onSave: (String, String) -> Bool
+    let onDelete: () -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var title: String
     @State private var content: String
     @State private var showDelete = false
 
-    init(entry: LocalMemoryEntry?, memoryEnabled: Bool, onSave: @escaping (String, String) -> Void, onDelete: @escaping () -> Void) {
+    init(entry: LocalMemoryEntry?, memoryEnabled: Bool, onSave: @escaping (String, String) -> Bool, onDelete: @escaping () -> Bool) {
         self.entry = entry
         self.memoryEnabled = memoryEnabled
         self.onSave = onSave
@@ -196,16 +196,14 @@ struct LedgerEntrySheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
-                        onSave(title, content)
-                        dismiss()
+                        if onSave(title, content) { dismiss() }
                     }
                     .disabled(!memoryEnabled || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .confirmationDialog("Delete this saved memory?", isPresented: $showDelete, titleVisibility: .visible) {
                 Button("Delete entry", role: .destructive) {
-                    onDelete()
-                    dismiss()
+                    if onDelete() { dismiss() }
                 }
                 Button("Cancel", role: .cancel) {}
             }
@@ -313,6 +311,9 @@ struct PrivacyPermissionsSheet: View {
                     Text("The current app can save a report draft on this iPhone and locally block a conversation. Reports are not submitted to the gateway, and local blocks do not block another user or change gateway behavior.")
                         .font(.footnote)
                         .foregroundStyle(ChyrenTheme.warning)
+                    Text("The paired gateway has no verified moderation-filter, report-submission, or service-level block response in this build. AI output filtering is not assured by this client; do not use it as an emergency or safety service.")
+                        .font(.footnote)
+                        .foregroundStyle(ChyrenTheme.warning)
                     LabeledContent("Pending local report drafts", value: String(model.safetyStore.pendingReportCount))
                     if model.safetyStore.pendingReports.isEmpty {
                         Text("No local report drafts.")
@@ -327,7 +328,7 @@ struct PrivacyPermissionsSheet: View {
                                     .font(.caption2)
                                     .foregroundStyle(ChyrenTheme.warning)
                                 Button("Delete local report draft", role: .destructive) {
-                                    model.safetyStore.removeReport(id: report.id)
+                                    model.deleteLocalReportDraft(id: report.id)
                                 }
                                 .font(.caption)
                             }
