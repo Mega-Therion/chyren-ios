@@ -222,11 +222,15 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             lastUserText = clean
             errorMessage = nil
             state = .offline
-            captionText = gateway.isPaired
-                ? (pendingOutboxCount == 1
+            if !gateway.isPaired {
+                captionText = "Saved locally for \(gateway.baseURLString). Pair with this gateway to send, or delete the message if you choose another gateway."
+            } else if outboxStore.pending.allSatisfy({ $0.gatewayBaseURL == gateway.baseURLString }) {
+                captionText = pendingOutboxCount == 1
                     ? "Saved locally. This message will send when this gateway reconnects."
-                    : "\(pendingOutboxCount) messages are waiting for this gateway.")
-                : "Saved locally for \(gateway.baseURLString). Pair with this gateway to send, or delete the message if you choose another gateway."
+                    : "\(pendingOutboxCount) messages are waiting for this gateway."
+            } else {
+                captionText = "The outbox contains messages for different gateways. Review it before retrying."
+            }
             return
         }
         turnTask?.cancel()
