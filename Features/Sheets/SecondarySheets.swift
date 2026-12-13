@@ -193,6 +193,8 @@ struct MenuSheet: View {
     let onPortal: () -> Void
     let onPrivacy: () -> Void
     let onSettings: () -> Void
+    let pendingOutboxCount: Int
+    let onOutbox: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -201,6 +203,11 @@ struct MenuSheet: View {
                 Section("Chyren") {
                     actionRow("Chat", subtitle: "Continue the current conversation", icon: "text.bubble", action: onChat)
                     actionRow("Memory & Ledger", subtitle: "Review only the notes you chose to save", icon: "bookmark", action: onMemory)
+                }
+                if pendingOutboxCount > 0 {
+                    Section("Offline outbox") {
+                        actionRow("\(pendingOutboxCount) messages waiting", subtitle: "Saved locally until the gateway reconnects", icon: "tray.full", action: onOutbox)
+                    }
                 }
                 Section("Workspace") {
                     actionRow("Crew & Block", subtitle: "Project coordination and source workspace", icon: "person.3", action: onCrew)
@@ -283,6 +290,58 @@ struct PrivacyPermissionsSheet: View {
                 }
             }
             .onAppear { model.refreshMicrophonePermissionStatus() }
+        }
+    }
+}
+
+struct OutboxSheet: View {
+    @ObservedObject var model: ChyrenModel
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Pending messages · \(model.pendingOutboxCount)") {
+                    if model.outboxStore.pending.isEmpty {
+                        ContentUnavailableView("Outbox empty", systemImage: "tray")
+                    } else {
+                        ForEach(model.outboxStore.pending) { item in
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(item.text)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(5)
+                                Text("Saved \(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · conversation \(item.conversationID.prefix(8))")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .onDelete { offsets in
+                            for index in offsets.sorted(by: >) {
+                                model.removeOutboxMessage(id: model.outboxStore.pending[index].id)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button {
+                        Task { await model.retryOutbox() }
+                    } label: {
+                        if model.isDrainingOutbox {
+                            ProgressView("Sending queued messages…")
+                        } else {
+                            Label("Retry now", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(!model.gatewayConnected || model.pendingOutboxCount == 0 || model.isDrainingOutbox)
+                    Text(model.gatewayConnected ? "The paired gateway is reachable." : "Messages stay on this device until the paired gateway is reachable.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Offline outbox")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
         }
     }
 }
