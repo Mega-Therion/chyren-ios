@@ -1,0 +1,313 @@
+// !$*UTF8*$!
+{
+  archiveVersion = 1;
+  classes = {};
+  objectVersion = 60;
+  objects = {
+
+/* Begin PBXBuildFile section */
+    B10000000000000000000001 /* ChyrenApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* ChyrenApp.swift */; };
+    B10000000000000000000002 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* DesignSystem.swift */; };
+    B10000000000000000000003 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* KeychainStore.swift */; };
+    B10000000000000000000004 /* GatewayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* GatewayClient.swift */; };
+    B10000000000000000000005 /* ConversationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000005 /* ConversationStore.swift */; };
+    B10000000000000000000006 /* ChyrenModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* ChyrenModel.swift */; };
+    B10000000000000000000007 /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* AvatarView.swift */; };
+    B10000000000000000000008 /* AvatarVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000008 /* AvatarVideoView.swift */; };
+    B10000000000000000000009 /* PhonemeTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000009 /* PhonemeTimelineView.swift */; };
+    B1000000000000000000000A /* TypedChatSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000A /* TypedChatSheet.swift */; };
+    B1000000000000000000000B /* SecondarySheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000B /* SecondarySheets.swift */; };
+    B1000000000000000000000C /* PhonemeTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* PhonemeTimeline.swift */; };
+    B20000000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* Assets.xcassets */; };
+    B20000000000000000000002 /* canonical folder in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* canonical folder */; };
+    B20000000000000000000003 /* fonts folder in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003 /* fonts folder */; };
+    B20000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000004 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+    F10000000000000000000001 /* ChyrenApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChyrenApp.swift; sourceTree = "<group>"; };
+    F10000000000000000000002 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+    F10000000000000000000003 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+    F10000000000000000000004 /* GatewayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayClient.swift; sourceTree = "<group>"; };
+    F10000000000000000000005 /* ConversationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationStore.swift; sourceTree = "<group>"; };
+    F10000000000000000000006 /* ChyrenModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChyrenModel.swift; sourceTree = "<group>"; };
+    F10000000000000000000007 /* AvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarView.swift; sourceTree = "<group>"; };
+    F10000000000000000000008 /* AvatarVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarVideoView.swift; sourceTree = "<group>"; };
+    F10000000000000000000009 /* PhonemeTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonemeTimelineView.swift; sourceTree = "<group>"; };
+    F1000000000000000000000A /* TypedChatSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypedChatSheet.swift; sourceTree = "<group>"; };
+    F1000000000000000000000B /* SecondarySheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecondarySheets.swift; sourceTree = "<group>"; };
+    F1000000000000000000000C /* PhonemeTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonemeTimeline.swift; sourceTree = "<group>"; };
+    F20000000000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+    F20000000000000000000002 /* canonical folder */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets/canonical; sourceTree = SOURCE_ROOT; };
+    F20000000000000000000003 /* fonts folder */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets/fonts; sourceTree = SOURCE_ROOT; };
+    F20000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+    F20000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+    F30000000000000000000001 /* Chyren.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chyren.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+    P10000000000000000000001 /* Frameworks */ = {
+      isa = PBXFrameworksBuildPhase;
+      buildActionMask = 2147483647;
+      files = ();
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+    G10000000000000000000001 = {
+      isa = PBXGroup;
+      children = (
+        G10000000000000000000002 /* App */,
+        G10000000000000000000003 /* Features */,
+        G10000000000000000000004 /* Sources */,
+        F20000000000000000000001 /* Assets.xcassets */,
+        F20000000000000000000002 /* canonical folder */,
+        F20000000000000000000003 /* fonts folder */,
+        F20000000000000000000005 /* Info.plist */,
+        F20000000000000000000004 /* PrivacyInfo.xcprivacy */,
+        G10000000000000000000005 /* Products */
+      );
+      sourceTree = "<group>";
+    };
+    G10000000000000000000002 /* App */ = {
+      isa = PBXGroup;
+      children = (
+        F10000000000000000000001 /* ChyrenApp.swift */,
+        F10000000000000000000002 /* DesignSystem.swift */,
+        F10000000000000000000003 /* KeychainStore.swift */,
+        F10000000000000000000004 /* GatewayClient.swift */,
+        F10000000000000000000005 /* ConversationStore.swift */,
+        F10000000000000000000006 /* ChyrenModel.swift */
+      );
+      path = App;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000003 /* Features */ = {
+      isa = PBXGroup;
+      children = (
+        G10000000000000000000006 /* Avatar */,
+        G10000000000000000000007 /* Voice */,
+        G10000000000000000000008 /* Chat */,
+        G10000000000000000000009 /* Sheets */
+      );
+      path = Features;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000006 /* Avatar */ = {
+      isa = PBXGroup;
+      children = (
+        F10000000000000000000007 /* AvatarView.swift */,
+        F10000000000000000000008 /* AvatarVideoView.swift */
+      );
+      path = Avatar;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000007 /* Voice */ = {
+      isa = PBXGroup;
+      children = (F10000000000000000000009 /* PhonemeTimelineView.swift */);
+      path = Voice;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000008 /* Chat */ = {
+      isa = PBXGroup;
+      children = (F1000000000000000000000A /* TypedChatSheet.swift */);
+      path = Chat;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000009 /* Sheets */ = {
+      isa = PBXGroup;
+      children = (F1000000000000000000000B /* SecondarySheets.swift */);
+      path = Sheets;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000004 /* Sources */ = {
+      isa = PBXGroup;
+      children = (G1000000000000000000000A /* ChyrenCore */);
+      path = Sources;
+      sourceTree = "<group>";
+    };
+    G1000000000000000000000A /* ChyrenCore */ = {
+      isa = PBXGroup;
+      children = (F1000000000000000000000C /* PhonemeTimeline.swift */);
+      path = ChyrenCore;
+      sourceTree = "<group>";
+    };
+    G10000000000000000000005 /* Products */ = {
+      isa = PBXGroup;
+      children = (F30000000000000000000001 /* Chyren.app */);
+      name = Products;
+      sourceTree = "<group>";
+    };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+    T10000000000000000000001 /* Chyren */ = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = C10000000000000000000002 /* Build configuration list for PBXNativeTarget "Chyren" */;
+      buildPhases = (
+        S10000000000000000000001 /* Sources */,
+        P10000000000000000000001 /* Frameworks */,
+        R10000000000000000000001 /* Resources */
+      );
+      buildRules = ();
+      dependencies = ();
+      name = Chyren;
+      productName = Chyren;
+      productReference = F30000000000000000000001 /* Chyren.app */;
+      productType = "com.apple.product-type.application";
+    };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+    PR1000000000000000000001 /* Project object */ = {
+      isa = PBXProject;
+      attributes = {
+        BuildIndependentTargetsInParallel = 1;
+        LastUpgradeCheck = 1600;
+        TargetAttributes = {
+          T10000000000000000000001 = {CreatedOnToolsVersion = 16.0; };
+        };
+      };
+      buildConfigurationList = C10000000000000000000001 /* Build configuration list for PBXProject "Chyren" */;
+      compatibilityVersion = "Xcode 14.0";
+      developmentRegion = en;
+      hasScannedForEncodings = 0;
+      knownRegions = (en, Base);
+      mainGroup = G10000000000000000000001;
+      productRefGroup = G10000000000000000000005;
+      projectDirPath = "";
+      projectRoot = "";
+      targets = (T10000000000000000000001 /* Chyren */);
+    };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+    R10000000000000000000001 /* Resources */ = {
+      isa = PBXResourcesBuildPhase;
+      buildActionMask = 2147483647;
+      files = (
+        B20000000000000000000001 /* Assets.xcassets in Resources */,
+        B20000000000000000000002 /* canonical folder in Resources */,
+        B20000000000000000000003 /* fonts folder in Resources */,
+        B20000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */
+      );
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+    S10000000000000000000001 /* Sources */ = {
+      isa = PBXSourcesBuildPhase;
+      buildActionMask = 2147483647;
+      files = (
+        B10000000000000000000001 /* ChyrenApp.swift in Sources */,
+        B10000000000000000000002 /* DesignSystem.swift in Sources */,
+        B10000000000000000000003 /* KeychainStore.swift in Sources */,
+        B10000000000000000000004 /* GatewayClient.swift in Sources */,
+        B10000000000000000000005 /* ConversationStore.swift in Sources */,
+        B10000000000000000000006 /* ChyrenModel.swift in Sources */,
+        B10000000000000000000007 /* AvatarView.swift in Sources */,
+        B10000000000000000000008 /* AvatarVideoView.swift in Sources */,
+        B10000000000000000000009 /* PhonemeTimelineView.swift in Sources */,
+        B1000000000000000000000A /* TypedChatSheet.swift in Sources */,
+        B1000000000000000000000B /* SecondarySheets.swift in Sources */,
+        B1000000000000000000000C /* PhonemeTimeline.swift in Sources */
+      );
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+    D10000000000000000000001 /* Debug project settings */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        ALWAYS_SEARCH_USER_PATHS = NO;
+        CLANG_ENABLE_MODULES = YES;
+        CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        SDKROOT = iphoneos;
+        SWIFT_VERSION = 5.0;
+      };
+      name = Debug;
+    };
+    D10000000000000000000002 /* Release project settings */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        ALWAYS_SEARCH_USER_PATHS = NO;
+        CLANG_ENABLE_MODULES = YES;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        SDKROOT = iphoneos;
+        SWIFT_VERSION = 5.0;
+      };
+      name = Release;
+    };
+    D20000000000000000000001 /* Debug target settings */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        CODE_SIGN_STYLE = Automatic;
+        CURRENT_PROJECT_VERSION = 1;
+        ENABLE_PREVIEWS = YES;
+        GENERATE_INFOPLIST_FILE = NO;
+        INFOPLIST_FILE = Info.plist;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+        MARKETING_VERSION = 1.0;
+        PRODUCT_BUNDLE_IDENTIFIER = com.megatherion.chyren;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SDKROOT = iphoneos;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SWIFT_EMIT_LOC_STRINGS = YES;
+        SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+        SWIFT_VERSION = 5.0;
+        TARGETED_DEVICE_FAMILY = 1;
+      };
+      name = Debug;
+    };
+    D20000000000000000000002 /* Release target settings */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        CODE_SIGN_STYLE = Automatic;
+        CURRENT_PROJECT_VERSION = 1;
+        ENABLE_PREVIEWS = YES;
+        GENERATE_INFOPLIST_FILE = NO;
+        INFOPLIST_FILE = Info.plist;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+        MARKETING_VERSION = 1.0;
+        PRODUCT_BUNDLE_IDENTIFIER = com.megatherion.chyren;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SDKROOT = iphoneos;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SWIFT_EMIT_LOC_STRINGS = YES;
+        SWIFT_OPTIMIZATION_LEVEL = "-O";
+        SWIFT_VERSION = 5.0;
+        TARGETED_DEVICE_FAMILY = 1;
+      };
+      name = Release;
+    };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+    C10000000000000000000001 /* Build configuration list for PBXProject "Chyren" */ = {
+      isa = XCConfigurationList;
+      buildConfigurations = (
+        D10000000000000000000001 /* Debug project settings */,
+        D10000000000000000000002 /* Release project settings */
+      );
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = Release;
+    };
+    C10000000000000000000002 /* Build configuration list for PBXNativeTarget "Chyren" */ = {
+      isa = XCConfigurationList;
+      buildConfigurations = (
+        D20000000000000000000001 /* Debug target settings */,
+        D20000000000000000000002 /* Release target settings */
+      );
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = Release;
+    };
+/* End XCConfigurationList section */
+  };
+  rootObject = PR1000000000000000000001 /* Project object */;
+}
