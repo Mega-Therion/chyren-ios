@@ -106,6 +106,15 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertTrue(ledger.exceededTarget(.sttFinal))
     }
 
+    func testEveryNetworkStageHasABoundedDeadline() {
+        XCTAssertEqual(VoiceStageDeadline.allCases.count, 6)
+        XCTAssertEqual(VoiceStageDeadline.firstVideo.seconds, 2)
+        XCTAssertEqual(VoiceStageDeadline.firstAudio.seconds, 12)
+        XCTAssertEqual(VoiceStageDeadline.sttFinal.seconds, 20)
+        XCTAssertEqual(VoiceStageDeadline.gatewayReply.seconds, 45)
+        XCTAssertTrue(VoiceStageDeadline.allCases.allSatisfy { $0.seconds.isFinite && $0.seconds > 0 })
+    }
+
     func testVideoFailureAndReduceMotionAlwaysChooseCanonicalPortrait() {
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: false, reduceMotion: false, playbackFailed: true), .canonicalPortrait)
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: true, playbackFailed: false), .canonicalPortrait)
