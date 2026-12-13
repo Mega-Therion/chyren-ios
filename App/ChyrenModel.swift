@@ -36,7 +36,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     let conversations = ConversationStore()
     let outboxStore = OutboxStore()
 
-    private var isDrainingOutbox = false
+    @Published var isDrainingOutbox = false
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
     private var player: AVAudioPlayer?
