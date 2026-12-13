@@ -10,7 +10,7 @@ Last reviewed: 2026-12-13.
 4. The assistant response is sent to `POST /speech/speak` for the gateway's configured Kokoro `af_heart` voice. Returned audio is played locally; timing spans drive the on-screen phoneme timeline.
 5. A separate device-local chat history is stored in UserDefaults.
 6. A distinct local memory ledger is disabled by default; only notes the user explicitly adds or assistant replies the user explicitly saves enter it. Saved memory is not sent to the gateway by this client.
-7. If the gateway is unreachable, typed messages are stored in a device-local outbox and sent after a later successful connection. Users can inspect, retry, or delete queued messages. Clearing chat history also clears unsent outbox messages.
+7. If the gateway is unreachable, typed messages are stored in a device-local outbox with the original gateway URL and sent after a later successful connection to that same gateway. They are never silently redirected to a newly configured gateway. Users can inspect, retry, or delete queued messages. Clearing chat history or forgetting the paired device also clears unsent outbox messages.
 8. A JSON export includes local chat history, saved memory entries, and pending outbox messages. The user can delete saved memory and chat history/outbox separately. Neither local deletion action deletes the gateway's separate server-side ledger.
 
 ## Credentials and transport
