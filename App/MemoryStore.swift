@@ -42,33 +42,55 @@ public final class MemoryStore: ObservableObject {
         let derivedTitle = String(cleanContent.split(whereSeparator: \.isNewline).first ?? Substring(cleanContent)).prefix(72)
         let finalTitle = String((suppliedTitle.isEmpty ? String(derivedTitle) : suppliedTitle).prefix(120))
         let entry = LocalMemoryEntry(title: finalTitle, content: String(cleanContent.prefix(20_000)), sourceConversationID: sourceConversationID)
+        let previous = entries
         entries.insert(entry, at: 0)
-        persist()
+        guard persist() else {
+            entries = previous
+            return nil
+        }
         return entry
     }
 
-    public func update(id: String, title: String, content: String) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+    @discardableResult
+    public func update(id: String, title: String, content: String) -> Bool {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
         let cleanContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanContent.isEmpty else { return }
+        guard !cleanContent.isEmpty else { return false }
+        let previous = entries
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         entries[index].title = String((cleanTitle.isEmpty ? entries[index].title : cleanTitle).prefix(120))
         entries[index].content = String(cleanContent.prefix(20_000))
-        persist()
+        guard persist() else {
+            entries = previous
+            return false
+        }
+        return true
     }
 
-    public func delete(id: String) {
+    @discardableResult
+    public func delete(id: String) -> Bool {
+        let previous = entries
         entries.removeAll { $0.id == id }
-        persist()
+        guard persist() else {
+            entries = previous
+            return false
+        }
+        return true
     }
 
-    public func deleteAll() {
+    @discardableResult
+    public func deleteAll() -> Bool {
         entries.removeAll()
-        fileStore.removeData(forKey: key)
+        return fileStore.removeData(forKey: key)
     }
 
-    private func persist() {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
-        try? fileStore.saveData(data, forKey: key)
+    private func persist() -> Bool {
+        guard let data = try? JSONEncoder().encode(entries) else { return false }
+        do {
+            try fileStore.saveData(data, forKey: key)
+            return true
+        } catch {
+            return false
+        }
     }
 }
