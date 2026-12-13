@@ -22,6 +22,7 @@
     000000000000000000000027 /* canonical folder in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000028 /* canonical folder */; };
     000000000000000000000029 /* fonts folder in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000030 /* fonts folder */; };
     000000000000000000000031 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000032 /* PrivacyInfo.xcprivacy */; };
+    000000000000000000000057 /* SpeechTextChunker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000058 /* SpeechTextChunker.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,6 +44,7 @@
     000000000000000000000032 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
     000000000000000000000033 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
     000000000000000000000034 /* Chyren.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chyren.app; sourceTree = BUILT_PRODUCTS_DIR; };
+    000000000000000000000058 /* SpeechTextChunker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTextChunker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
