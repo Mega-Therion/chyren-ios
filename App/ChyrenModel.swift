@@ -15,7 +15,7 @@ private struct SpeechAudioSegment {
 }
 
 @MainActor
-final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlayerDelegate, @preconcurrency AVAudioRecorderDelegate {
+final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAudioRecorderDelegate {
     @Published var state: AvatarState
     @Published var isRecording = false
     @Published var gatewayConnected = false
@@ -28,7 +28,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var spans: [SpeechSpan] = []
     @Published var activeSpanIndex: Int?
     @Published var isPairing = false
-    @Published var microphonePermission: AVAudioSession.RecordPermission = .undetermined
+    @Published var microphonePermission: AVAudioApplication.recordPermission = .undetermined
     @Published var memoryStore: MemoryStore
     @Published var memoryEnabled: Bool
     @Published var safetyStore: LocalSafetyStore
@@ -130,7 +130,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let memoryWasEnabled = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? LocalMemoryConsentPolicy.defaultEnabled
         memoryEnabled = memoryWasEnabled
         state = .paused
-        microphonePermission = AVAudioSession.sharedInstance().recordPermission
+        microphonePermission = AVAudioApplication.shared.recordPermission
         super.init()
         if !memoryWasEnabled, !memoryStore.deleteAll() {
             errorMessage = "Local memory is off, but Chyren could not verify deletion of the previous protected memory file."
@@ -1404,7 +1404,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     private func requestMicrophonePermission() async -> Bool {
         await withCheckedContinuation { continuation in
-            AVAudioSession.sharedInstance().requestRecordPermission { granted in
+            AVAudioApplication.requestRecordPermission { granted in
                 continuation.resume(returning: granted)
             }
         }
