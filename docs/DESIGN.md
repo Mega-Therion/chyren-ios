@@ -28,3 +28,8 @@ The avatar is the primary interface. The canonical MP4 is full-screen and the ca
 - The canonical still portrait replaces video when Reduce Motion is enabled.
 - VoiceOver labels describe state, captions, navigation, recording actions, and the active phoneme cue.
 - The app is portrait-first and uses system audio routing for speaker/Bluetooth output.
+
+
+## Design-source verification boundary
+
+The 22-screen Stitch export referenced in the dispatch was not attached to this conversation, found in the accessible Library, or present in the repository tree. The main avatar screen and the available secondary-sheet requirements were implemented from the Block dispatch and the canonical asset guide; screen-by-screen parity with the complete Stitch export remains unverified until that archive is supplied.
