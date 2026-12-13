@@ -133,6 +133,63 @@ final class ProtectedLocalStoreTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: temps.path), ["do-not-delete.bin"])
     }
 
+    func testOptOutPurgesExistingMemoryFileAndReEnableDoesNotRestoreIt() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ProtectedLocalStore(directoryURL: directory)
+
+        try store.saveData(Data("[{\\"content\\":\\"explicitly saved note\\"}]".utf8), forKey: "chyren.local-memory.v1")
+        XCTAssertTrue(LocalMemoryConsentPolicy.apply(newValue: false) {
+            store.removeData(forKey: "chyren.local-memory.v1")
+        })
+        XCTAssertNil(store.loadData(forKey: "chyren.local-memory.v1"))
+
+        XCTAssertTrue(LocalMemoryConsentPolicy.apply(newValue: true) {
+            XCTFail("Re-enabling memory must not restore or create prior entries")
+            return false
+        })
+        XCTAssertNil(store.loadData(forKey: "chyren.local-memory.v1"))
+
+        // Turning it off again purges on every opt-out, including if another
+        // explicit save occurred after the user re-enabled memory.
+        try store.saveData(Data("[{\\"content\\":\\"new note\\"}]".utf8), forKey: "chyren.local-memory.v1")
+        XCTAssertTrue(LocalMemoryConsentPolicy.apply(newValue: false) {
+            store.removeData(forKey: "chyren.local-memory.v1")
+        })
+        XCTAssertNil(store.loadData(forKey: "chyren.local-memory.v1"))
+    }
+
+    func testPurgeFailsClosedWhenProtectedStoreFilesCannotBeRemoved() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let protected = root.appendingPathComponent("PrivateData", isDirectory: true)
+        try FileManager.default.createDirectory(at: protected, withIntermediateDirectories: true)
+        let fileStore = ProtectedLocalStore(directoryURL: protected)
+        for key in ChyrenLocalDataPurger.protectedStoreKeys {
+            try fileStore.saveData(Data("private".utf8), forKey: key)
+        }
+
+        let blocker = protected.appendingPathComponent("cannot-remove")
+        try Data("blocking".utf8).write(to: blocker)
+        let noDeleteManager = FileManager()
+        // Put a regular file at a store key's parent path so the key is present
+        // in UserDefaults fallback but inaccessible through the file hierarchy.
+        let blockedRoot = root.appendingPathComponent("blocked")
+        try Data("not-a-directory".utf8).write(to: blockedRoot)
+        let blockedStore = ProtectedLocalStore(directoryURL: blockedRoot)
+        var cacheCleared = false
+
+        XCTAssertThrowsError(try ChyrenLocalDataPurger.purge(
+            fileStore: blockedStore,
+            temporaryDirectory: root,
+            fileManager: noDeleteManager,
+            clearCaches: { cacheCleared = true }
+        ))
+        XCTAssertFalse(cacheCleared, "Caches must not be marked cleared when a protected store purge fails.")
+    }
+
     func testRepeatedMemoryOptOutRemainsPurgeInstruction() {
         for enabled in [true, false, false, true, false] {
             XCTAssertEqual(LocalMemoryConsentPolicy.mustPurgeExistingEntries(newValue: enabled), !enabled)
