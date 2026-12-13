@@ -27,7 +27,11 @@ public enum ChyrenLocalDataPurger {
         guard failedKeys.isEmpty else {
             throw ChyrenLocalDataPurgeError.couldNotRemoveProtectedStores(failedKeys)
         }
+        let removedTemporaryFiles = try ChyrenTemporaryFilePurger.removeOwnedFiles(
+            in: temporaryDirectory,
+            fileManager: fileManager
+        )
         clearCaches()
-        return try ChyrenTemporaryFilePurger.removeOwnedFiles(in: temporaryDirectory, fileManager: fileManager)
+        return removedTemporaryFiles
     }
 }
