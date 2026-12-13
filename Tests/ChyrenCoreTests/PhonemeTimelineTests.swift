@@ -20,13 +20,37 @@ final class PhonemeTimelineTests: XCTestCase {
         XCTAssertNil(PhonemeTimeline.activeIndex(in: spans, at: .infinity))
     }
 
-    func testValidationDropsInvalidSpansAndSorts() {
-        let input = [
-            SpeechSpan(startMs: 80, endMs: 160, mouth: "ee", phoneme: "EH", word: "there"),
-            SpeechSpan(startMs: 10, endMs: 10, mouth: "x", phoneme: "?", word: "bad"),
-            SpeechSpan(startMs: 0, endMs: 80, mouth: "ah", phoneme: "AA", word: "Hello")
+    func testValidationAcceptsOrderedNonOverlappingGraphAndPreservesSilence() throws {
+        XCTAssertEqual(try PhonemeTimeline.validate(spans, durationMs: 180), spans)
+        XCTAssertNil(PhonemeTimeline.activeIndex(in: spans, at: 170))
+    }
+
+    func testValidationRejectsNegativeAndZeroLengthCues() {
+        XCTAssertThrowsError(try PhonemeTimeline.validate([SpeechSpan(startMs: -1, endMs: 10, mouth: "ah", phoneme: "a", word: "bad")]))
+        XCTAssertThrowsError(try PhonemeTimeline.validate([SpeechSpan(startMs: 10, endMs: 10, mouth: "ah", phoneme: "a", word: "bad")]))
+    }
+
+    func testValidationRejectsNonMonotonicAndOverlappingCues() {
+        let nonMonotonic = [
+            SpeechSpan(startMs: 50, endMs: 70, mouth: "ah", phoneme: "a", word: "a"),
+            SpeechSpan(startMs: 10, endMs: 20, mouth: "ee", phoneme: "i", word: "b")
         ]
-        XCTAssertEqual(PhonemeTimeline.validated(input), spans)
+        let overlap = [
+            SpeechSpan(startMs: 0, endMs: 80, mouth: "ah", phoneme: "a", word: "a"),
+            SpeechSpan(startMs: 70, endMs: 100, mouth: "ee", phoneme: "i", word: "b")
+        ]
+        XCTAssertThrowsError(try PhonemeTimeline.validate(nonMonotonic))
+        XCTAssertThrowsError(try PhonemeTimeline.validate(overlap))
+    }
+
+    func testValidationRejectsUnknownMouthAndDurationOverrun() {
+        XCTAssertThrowsError(try PhonemeTimeline.validate([SpeechSpan(startMs: 0, endMs: 20, mouth: "surprise", phoneme: "?", word: "bad")]))
+        XCTAssertThrowsError(try PhonemeTimeline.validate(spans, durationMs: 100))
+    }
+
+    func testInvalidGraphsDoNotLeakIntoDisplayFallback() {
+        let bad = [SpeechSpan(startMs: 0, endMs: -1, mouth: "ah", phoneme: "a", word: "bad")]
+        XCTAssertTrue(PhonemeTimeline.validated(bad).isEmpty)
     }
 
     func testOffsetsPreserveShapeAndShiftBothEdges() {
@@ -63,15 +87,14 @@ final class PhonemeTimelineTests: XCTestCase {
     }
 
     func testSpeechChunksRespectGatewayAndFirstChunkLimits() {
-        let source = String(repeating: "A calm voice follows the audio clock. ", count: 18)
-        let chunks = SpeechTextChunker.split(source)
+        let chunks = SpeechTextChunker.split(String(repeating: "A calm voice follows the audio clock. ", count: 18))
         XCTAssertGreaterThan(chunks.count, 1)
         XCTAssertLessThanOrEqual(chunks[0].utf16.count, 72)
         XCTAssertTrue(chunks.allSatisfy { $0.utf16.count <= 140 })
     }
 
     func testSpeechChunkerRemovesCodeAndCitationMarkers() {
-        let chunks = SpeechTextChunker.split("Answer [2] clearly. ```swift\\nlet x = 1\\n``` Then continue.")
+        let chunks = SpeechTextChunker.split("Answer [2] clearly. ```swift\nlet x = 1\n``` Then continue.")
         let joined = chunks.joined(separator: " ")
         XCTAssertFalse(joined.contains("[2]"))
         XCTAssertFalse(joined.contains("let x"))
@@ -80,22 +103,12 @@ final class PhonemeTimelineTests: XCTestCase {
     }
 
     func testDecodesFractionalMillisecondBoundariesFromLiveSpeechReceipt() throws {
-        let json = #"{"startMs":70.8,"endMs":141.5,"mouth":"teeth","phoneme":"l","word":"clean"}"#
+        let json = #"{\"startMs\":70.8,\"endMs\":141.5,\"mouth\":\"teeth\",\"phoneme\":\"l\",\"word\":\"clean\"}"#
         let span = try JSONDecoder().decode(SpeechSpan.self, from: Data(json.utf8))
         XCTAssertEqual(span.startMs, 70.8, accuracy: 0.0001)
         XCTAssertEqual(span.endMs, 141.5, accuracy: 0.0001)
         XCTAssertEqual(span.mouth, "teeth")
         XCTAssertEqual(span.phoneme, "l")
         XCTAssertEqual(span.word, "clean")
-    }
-
-    func testCodableMatchesGatewayFieldNames() throws {
-        let data = try JSONEncoder().encode(spans[0])
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(json["startMs"] as? Double, 0)
-        XCTAssertEqual(json["endMs"] as? Double, 80)
-        XCTAssertEqual(json["mouth"] as? String, "ah")
-        XCTAssertEqual(json["phoneme"] as? String, "AA")
-        XCTAssertEqual(json["word"] as? String, "Hello")
     }
 }

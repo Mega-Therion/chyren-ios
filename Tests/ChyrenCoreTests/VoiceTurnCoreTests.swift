@@ -1,0 +1,64 @@
+import XCTest
+@testable import ChyrenCore
+
+final class VoiceTurnCoreTests: XCTestCase {
+    func testLegalTurnLifecycle() {
+        var machine = VoiceTurnStateMachine()
+        XCTAssertTrue(machine.transition(to: .listening))
+        XCTAssertTrue(machine.transition(to: .thinking))
+        XCTAssertTrue(machine.transition(to: .speaking))
+        XCTAssertTrue(machine.transition(to: .idle))
+        XCTAssertEqual(machine.phase, .idle)
+    }
+
+    func testRejectsIllegalTransitions() {
+        var machine = VoiceTurnStateMachine()
+        XCTAssertFalse(machine.transition(to: .speaking))
+        XCTAssertEqual(machine.phase, .idle)
+        XCTAssertTrue(machine.transition(to: .thinking))
+        XCTAssertFalse(machine.transition(to: .listening))
+        XCTAssertEqual(machine.phase, .thinking)
+    }
+
+    func testInterruptFromEveryActiveStageInvalidatesTheTurn() {
+        for active in [VoiceTurnPhase.listening, .thinking, .speaking] {
+            var machine = VoiceTurnStateMachine()
+            var gate = TurnGenerationGate()
+            let oldTurn = gate.begin()
+            XCTAssertTrue(machine.transition(to: active))
+            XCTAssertTrue(machine.transition(to: .interrupted))
+            gate.invalidate()
+            XCTAssertFalse(gate.accepts(oldTurn), "stale response accepted after interrupt from \(active)")
+        }
+    }
+
+    func testCancelledThenLateOldResponseCannotPassGenerationGuard() {
+        var gate = TurnGenerationGate()
+        let old = gate.begin()
+        gate.invalidate()
+        let new = gate.begin()
+        XCTAssertFalse(gate.accepts(old), "late network completion must be discarded")
+        XCTAssertTrue(gate.accepts(new))
+    }
+
+    func testLatencyLedgerUsesMonotonicMillisecondsWithoutPayloadData() {
+        var ledger = VoiceLatencyLedger()
+        ledger.begin(at: 10)
+        XCTAssertEqual(ledger.mark(.micStarted, at: 10.2)!, 200, accuracy: 0.001)
+        XCTAssertEqual(ledger.mark(.sttFinal, at: 12.1)!, 2_100, accuracy: 0.001)
+        XCTAssertEqual(ledger.elapsedMs(for: .sttFinal)!, 2_100, accuracy: 0.001)
+        XCTAssertFalse(ledger.exceededTarget(.sttFinal))
+    }
+
+    func testLatencyTargetsAreDefinedForAllStages() {
+        XCTAssertEqual(VoiceLatencyStage.allCases.count, 8)
+        XCTAssertTrue(VoiceLatencyStage.allCases.allSatisfy { $0.targetMs > 0 })
+    }
+
+    func testVideoFailureAndReduceMotionAlwaysChooseCanonicalPortrait() {
+        XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: false, reduceMotion: false, playbackFailed: true), .canonicalPortrait)
+        XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: true, playbackFailed: false), .canonicalPortrait)
+        XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: false, reduceMotion: false, playbackFailed: false), .idleLoop)
+        XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: false, playbackFailed: false), .speechVideo)
+    }
+}
