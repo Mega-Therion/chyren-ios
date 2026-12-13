@@ -268,6 +268,22 @@ struct AvatarView: View {
                 .font(.custom("Geist", size: 11, relativeTo: .caption))
                 .foregroundStyle(ChyrenTheme.muted)
                 .lineLimit(1)
+            if model.voiceTurnPhase == .listening || model.voiceTurnPhase == .thinking || model.voiceTurnPhase == .speaking {
+                Button {
+                    model.interrupt()
+                } label: {
+                    Label("INTERRUPT", systemImage: "stop.fill")
+                        .font(.custom("Geist", size: 10, relativeTo: .caption).weight(.bold))
+                        .tracking(1.1)
+                        .foregroundStyle(ChyrenTheme.ink)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(ChyrenTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(ChyrenTheme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Interrupt Chyren and stop audio immediately")
+            }
             Text(model.isRecording ? "RELEASE TO SEND" : "HOLD TO SPEAK")
                 .font(.custom("Geist", size: 12, relativeTo: .caption).weight(.bold))
                 .tracking(1.5)
