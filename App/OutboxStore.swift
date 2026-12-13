@@ -48,14 +48,21 @@ public final class OutboxStore: ObservableObject {
         persist()
     }
 
-    public func removeAll(for conversationID: String) {
+    @discardableResult
+    public func removeAll(for conversationID: String) -> Bool {
+        let previous = pending
         pending.removeAll { $0.conversationID == conversationID }
-        persist()
+        guard persist() else {
+            pending = previous
+            return false
+        }
+        return true
     }
 
-    public func clear() {
+    @discardableResult
+    public func clear() -> Bool {
         pending.removeAll()
-        fileStore.removeData(forKey: key)
+        return fileStore.removeData(forKey: key)
     }
 
     private func persist() {
