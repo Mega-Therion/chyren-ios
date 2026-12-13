@@ -28,13 +28,13 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var activeSpanIndex: Int?
     @Published var isPairing = false
     @Published var microphonePermission: AVAudioSession.RecordPermission = .undetermined
-    @Published var memoryStore = MemoryStore()
-    @Published var memoryEnabled: Bool = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? false
+    @Published var memoryStore: MemoryStore
+    @Published var memoryEnabled: Bool
     @Published var pendingOutboxCount = 0
 
-    let gateway = GatewayClient()
-    let conversations = ConversationStore()
-    let outboxStore = OutboxStore()
+    let gateway: GatewayServicing
+    let conversations: ConversationStore
+    let outboxStore: OutboxStore
 
     @Published var isDrainingOutbox = false
     private var outboxReconnectTask: Task<Void, Never>?
@@ -78,7 +78,27 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
     }
 
-    override init() {
+    override convenience init() {
+        self.init(
+            gateway: GatewayClient(),
+            conversations: ConversationStore(),
+            outboxStore: OutboxStore(),
+            memoryStore: MemoryStore()
+        )
+    }
+
+    /// Explicit composition seam for previews and deterministic app-level tests.
+    init(
+        gateway: GatewayServicing,
+        conversations: ConversationStore,
+        outboxStore: OutboxStore,
+        memoryStore: MemoryStore
+    ) {
+        self.gateway = gateway
+        self.conversations = conversations
+        self.outboxStore = outboxStore
+        self.memoryStore = memoryStore
+        memoryEnabled = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? false
         state = .paused
         microphonePermission = AVAudioSession.sharedInstance().recordPermission
         super.init()
@@ -93,6 +113,13 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         do {
             let health = try await gateway.health()
             guard health.ok else { throw GatewayClientError.http(503, "Gateway health check failed.") }
+            guard gateway.isPaired else {
+                gatewayConnected = false
+                gatewayLabel = "Gateway reachable · not paired"
+                state = .offline
+                captionText = "Gateway reachable. Pair this device in Settings with a one-time code."
+                return
+            }
             let identity = try await gateway.identity()
             gatewayConnected = true
             gatewayLabel = identity.label
