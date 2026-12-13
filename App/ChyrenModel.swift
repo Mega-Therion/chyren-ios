@@ -591,6 +591,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             throw GatewayClientError.unverifiedSpeechVoice
         }
         let cues = try PhonemeTimeline.validate(clip.spans ?? [], durationMs: clip.durationMs)
+        let audioSession = AVAudioSession.sharedInstance()
+        try audioSession.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
+        try audioSession.setActive(true)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-speech-\(UUID().uuidString).mp4")
         try data.write(to: url, options: .atomic)
         let item = AVPlayerItem(url: url)
@@ -608,7 +611,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         state = .speaking
         transitionVoice(to: .speaking)
         markLatency(.firstAudioChunk, turnID: turnID)
-        markLatency(.audibleStart, turnID: turnID)
+    }
+
+    func markAvatarFirstFrame() {
+        guard speechVideoPlayer != nil else { return }
+        markLatency(.avatarFirstFrame, turnID: activeOperationID)
     }
 
     private func handleVideoItemEnded(_ item: AVPlayerItem, turnID: UInt64) {
