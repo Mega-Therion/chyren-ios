@@ -135,6 +135,13 @@ public enum LocalMemoryConsentPolicy {
     public static func mustPurgeExistingEntries(newValue: Bool) -> Bool {
         !newValue
     }
+
+    /// Runs the required purge on every off transition. Enabling memory never
+    /// creates entries or migrates old content back into the ledger.
+    public static func apply(newValue: Bool, deleteExisting: () -> Bool) -> Bool {
+        guard mustPurgeExistingEntries(newValue: newValue) else { return true }
+        return deleteExisting()
+    }
 }
 
 /// Removes only app-owned transient files. Other applications' temporary files are
