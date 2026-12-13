@@ -165,29 +165,21 @@ final class ProtectedLocalStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
 
         let protected = root.appendingPathComponent("PrivateData", isDirectory: true)
-        try FileManager.default.createDirectory(at: protected, withIntermediateDirectories: true)
         let fileStore = ProtectedLocalStore(directoryURL: protected)
         for key in ChyrenLocalDataPurger.protectedStoreKeys {
             try fileStore.saveData(Data("private".utf8), forKey: key)
         }
 
-        let blocker = protected.appendingPathComponent("cannot-remove")
-        try Data("blocking".utf8).write(to: blocker)
-        let noDeleteManager = FileManager()
-        // Put a regular file at a store key's parent path so the key is present
-        // in UserDefaults fallback but inaccessible through the file hierarchy.
-        let blockedRoot = root.appendingPathComponent("blocked")
-        try Data("not-a-directory".utf8).write(to: blockedRoot)
-        let blockedStore = ProtectedLocalStore(directoryURL: blockedRoot)
-        var cacheCleared = false
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: protected.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: protected.path) }
 
+        var cacheCleared = false
         XCTAssertThrowsError(try ChyrenLocalDataPurger.purge(
-            fileStore: blockedStore,
+            fileStore: fileStore,
             temporaryDirectory: root,
-            fileManager: noDeleteManager,
             clearCaches: { cacheCleared = true }
         ))
-        XCTAssertFalse(cacheCleared, "Caches must not be marked cleared when a protected store purge fails.")
+        XCTAssertFalse(cacheCleared, "Caches must not be reported cleared if protected-file removal fails.")
     }
 
     func testRepeatedMemoryOptOutRemainsPurgeInstruction() {
