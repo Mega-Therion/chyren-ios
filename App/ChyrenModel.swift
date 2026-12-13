@@ -425,14 +425,19 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         } catch {
             guard activeOperationID == operationID else { return }
             if isRetryableGatewayFailure(error) {
-                _ = outboxStore.enqueue(text: text, conversationID: conversationID, gatewayBaseURL: gateway.baseURLString)
+                let queued = outboxStore.enqueue(text: text, conversationID: conversationID, gatewayBaseURL: gateway.baseURLString) != nil
                 gatewayConnected = false
                 gatewayLabel = "Gateway unreachable"
                 syncOutboxCount()
-                errorMessage = nil
                 state = .offline
                 transitionVoice(to: .error)
-                captionText = "Connection lost. Your message is saved locally and will send when the gateway reconnects."
+                if queued {
+                    errorMessage = nil
+                    captionText = "Connection lost. Your message is saved in the protected outbox for this gateway."
+                } else {
+                    errorMessage = "Connection was lost and the message could not be saved in the protected outbox. It will not be retried automatically."
+                    captionText = "Outbox storage failed. Copy or retry the message when connected."
+                }
             } else {
                 errorMessage = error.localizedDescription
                 state = .offline
@@ -467,6 +472,17 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             do {
                 let reply = try await gateway.chat(item.text, threadId: item.conversationID)
                 guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
+                if reply.shouldWithholdForSafety {
+                    guard outboxStore.remove(id: item.id) else {
+                        errorMessage = "The gateway withheld this queued response, but the processed outbox item could not be cleared locally."
+                        captionText = "Safety response withheld; outbox cleanup failed."
+                        break
+                    }
+                    syncOutboxCount()
+                    errorMessage = reply.safety?.reason ?? "The gateway withheld the response under its safety policy."
+                    captionText = "The gateway withheld a queued response. It was not spoken or added to local chat."
+                    break
+                }
                 let answer = reply.spokenText
                 guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
                 guard conversations.append(role: "assistant", text: answer, to: item.conversationID) else {
@@ -507,7 +523,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func removeOutboxMessage(id: String) {
-        outboxStore.remove(id: id)
+        guard outboxStore.remove(id: id) else {
+            errorMessage = "The queued message could not be deleted from protected local storage."
+            return
+        }
+        errorMessage = nil
         syncOutboxCount()
     }
 
