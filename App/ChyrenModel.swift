@@ -231,7 +231,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
                 try session.setActive(true)
-                let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-input-\(UUID().uuidString).m4a")
+                let url = try ProtectedLocalStore.shared.makeProtectedTemporaryFileURL(fileName: "chyren-input-\(UUID().uuidString).m4a")
                 let settings: [String: Any] = [
                     AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
                     AVSampleRateKey: 16_000,
@@ -655,8 +655,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         ) else {
             throw GatewayClientError.stageTimeout("video queue memory budget")
         }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-speech-\(UUID().uuidString).mp4")
-        try data.write(to: url, options: .atomic)
+        let url = try ProtectedLocalStore.shared.writeTemporaryFile(data, fileName: "chyren-speech-\(UUID().uuidString).mp4")
         guard let audioData = Data(base64Encoded: clip.audioBase64), !audioData.isEmpty else {
             try? FileManager.default.removeItem(at: url)
             throw GatewayClientError.invalidAudio
