@@ -1,4 +1,5 @@
 import SwiftUI
+import ChyrenCore
 
 struct PhonemeTimelineView: View {
     let spans: [SpeechSpan]
@@ -12,11 +13,14 @@ struct PhonemeTimelineView: View {
         }
     }
 
+    private var timelineStartMs: Double { spans.first?.startMs ?? 0 }
+    private var timelineEndMs: Double { spans.last?.endMs ?? 0 }
+
     var body: some View {
         if !spans.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Eyebrow(text: "AUDIO-SYNCED PHONEME CUES")
+                    Eyebrow(text: "KOKORO af_heart · AUDIO-TIMED CUES")
                     Spacer()
                     if let activeIndex, spans.indices.contains(activeIndex) {
                         Text("\(spans[activeIndex].phoneme) · \(spans[activeIndex].mouth.uppercased())")
@@ -25,28 +29,35 @@ struct PhonemeTimelineView: View {
                     }
                 }
                 GeometryReader { proxy in
-                    let step = max(1, Int(ceil(Double(spans.count) / 48.0)))
-                    let displayIndices = Array(Swift.stride(from: 0, to: spans.count, by: step))
-                    HStack(spacing: 2) {
-                        ForEach(displayIndices, id: \.self) { index in
-                            let span = spans[index]
-                            let isActive = activeIndex.map { $0 >= index && $0 < min(index + step, spans.count) } ?? false
+                    ZStack(alignment: .leading) {
+                        ForEach(Array(spans.enumerated()), id: \.offset) { index, span in
+                            let bounds = PhonemeTimeline.normalizedBounds(
+                                for: span,
+                                timelineStartMs: timelineStartMs,
+                                timelineEndMs: timelineEndMs
+                            )
+                            let start = bounds?.lowerBound ?? 0
+                            let end = bounds?.upperBound ?? 0
                             Capsule()
-                                .fill(color(for: span.mouth).opacity(isActive ? 1 : 0.42))
-                                .frame(width: max(3, proxy.size.width / CGFloat(displayIndices.count) - 2))
-                                .frame(maxHeight: isActive ? 15 : 8, alignment: .center)
+                                .fill(color(for: span.mouth).opacity(activeIndex == index ? 1 : 0.42))
+                                .frame(
+                                    width: max(1, CGFloat(end - start) * proxy.size.width),
+                                    height: activeIndex == index ? 15 : 8
+                                )
+                                .offset(x: CGFloat(start) * proxy.size.width)
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .clipped()
                 }
-                .frame(height: 16)
+                .frame(height: 18)
                 HStack {
                     Text(activeIndex.flatMap { spans.indices.contains($0) ? spans[$0].word : nil } ?? "Audio timeline")
                         .font(.custom("Geist", size: 12, relativeTo: .caption))
                         .foregroundStyle(ChyrenTheme.ink)
                         .lineLimit(1)
                     Spacer()
-                    Text("\(spans.count) cue spans")
+                    Text("\(spans.count) timed cue spans")
                         .font(.custom("Geist", size: 10, relativeTo: .caption2))
                         .foregroundStyle(ChyrenTheme.muted)
                 }
@@ -61,8 +72,8 @@ struct PhonemeTimelineView: View {
 
     private var accessibilitySummary: String {
         guard let activeSpan = activeIndex.flatMap({ spans.indices.contains($0) ? spans[$0] : nil }) else {
-            return "Kokoro phoneme timeline, \(spans.count) timed spans."
+            return "Kokoro af_heart audio timeline, \(spans.count) timed spans."
         }
-        return "Kokoro phoneme timeline. Current word \(activeSpan.word), phoneme \(activeSpan.phoneme), mouth shape \(activeSpan.mouth)."
+        return "Kokoro af_heart audio timeline. Current word \(activeSpan.word), phoneme \(activeSpan.phoneme), mouth shape \(activeSpan.mouth)."
     }
 }
