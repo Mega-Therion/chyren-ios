@@ -282,7 +282,7 @@ struct PrivacyPermissionsSheet: View {
                     Label("Voice and chat are sent to your paired gateway for processing.", systemImage: "network")
                     Label("Saved memory notes stay on this device.", systemImage: "iphone")
                     Label("Deleting local data does not erase the gateway's separate ledger.", systemImage: "exclamationmark.shield")
-                    Link("Privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")!)
+                    Link("Privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/safa/blk3131-avatar-first-ios/docs/PRIVACY.md")!)
                 }
             }
             .navigationTitle("Privacy & Permissions")
@@ -530,7 +530,7 @@ struct SettingsSheet: View {
                 }
 
                 Section("Support & privacy") {
-                    ExternalLinkRow(title: "Privacy policy", subtitle: "Data flow, retention and deletion boundaries", systemImage: "hand.raised", url: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")
+                    ExternalLinkRow(title: "Privacy policy", subtitle: "Data flow, retention and deletion boundaries", systemImage: "hand.raised", url: "https://github.com/Mega-Therion/chyren-ios/blob/safa/blk3131-avatar-first-ios/docs/PRIVACY.md")
                     ExternalLinkRow(title: "Support", subtitle: "Report a client issue", systemImage: "questionmark.circle", url: "https://github.com/Mega-Therion/chyren-ios/issues")
                 }
 
