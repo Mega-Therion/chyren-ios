@@ -45,11 +45,15 @@ struct ChyrenApp: App {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background || phase == .inactive {
                     model.interrupt()
+                    model.stopOutboxReconnectMonitor()
                     if phase == .background && biometricLockEnabled { isUnlocked = false }
                 } else if phase == .active {
                     if biometricLockEnabled && !isUnlocked { authenticate() }
                     if model.pendingOutboxCount > 0 {
-                        Task { await model.refreshConnection() }
+                        Task {
+                            await model.refreshConnection()
+                            model.startOutboxReconnectMonitor()
+                        }
                     }
                 }
             }
