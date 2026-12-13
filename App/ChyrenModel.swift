@@ -190,14 +190,21 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     func forgetDevice() {
         interrupt()
-        gateway.forgetDevice()
+        let tokenRemoved = gateway.forgetDevice()
         gatewayConnected = false
         outboxReconnectTask?.cancel()
         outboxReconnectTask = nil
-        outboxStore.clear()
+        let outboxRemoved = outboxStore.clear()
         syncOutboxCount()
         gatewayLabel = "Not paired"
         state = .offline
+        if tokenRemoved && outboxRemoved {
+            errorMessage = nil
+            captionText = "The paired token was removed from this iPhone and the local outbox was cleared. The gateway token was not remotely revoked."
+        } else {
+            errorMessage = "Chyren could not verify removal of every local credential or queued message. Review local storage before sharing this device."
+            captionText = "Local device removal is incomplete."
+        }
     }
 
     func beginPushToTalk() {
@@ -294,8 +301,17 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
         lastAssistantText = ""
         if !gatewayConnected {
-            conversations.append(role: "user", text: clean, to: conversationID)
-            _ = outboxStore.enqueue(text: clean, conversationID: conversationID, gatewayBaseURL: gateway.baseURLString)
+            guard conversations.append(role: "user", text: clean, to: conversationID) else {
+                errorMessage = "The message could not be saved to protected local chat history. It was not queued or sent."
+                captionText = "Local storage failed; your message is not saved."
+                return
+            }
+            guard outboxStore.enqueue(text: clean, conversationID: conversationID, gatewayBaseURL: gateway.baseURLString) != nil else {
+                syncOutboxCount()
+                errorMessage = "The message is in local chat history but could not be saved to the protected offline outbox. Retry when connected."
+                captionText = "Offline queue storage failed; the message was not queued."
+                return
+            }
             syncOutboxCount()
             lastUserText = clean
             errorMessage = nil
@@ -332,7 +348,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             guard operationGate.accepts(operationID) else { return }
             markLatency(.sttFinal, turnID: operationID)
             lastUserText = transcript
-            conversations.append(role: "user", text: transcript, to: activeConversationID)
+            guard conversations.append(role: "user", text: transcript, to: activeConversationID) else {
+                errorMessage = "The transcript was received but could not be saved to protected local chat history. No chat request was sent."
+                state = .offline
+                transitionVoice(to: .error)
+                return
+            }
             captionText = transcript
             let reply = try await withStageTimeout(seconds: VoiceStageDeadline.gatewayReply.seconds, stage: "gateway response") {
                 try await self.gateway.chat(transcript, threadId: self.activeConversationID)
@@ -369,7 +390,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         errorMessage = nil
         lastUserText = text
         lastAssistantText = ""
-        conversations.append(role: "user", text: text, to: conversationID)
+        guard conversations.append(role: "user", text: text, to: conversationID) else {
+            errorMessage = "This message could not be saved to protected local chat history. It was not sent."
+            state = .offline
+            transitionVoice(to: .error)
+            return
+        }
         captionText = "Thinking…"
         do {
             let reply = try await withStageTimeout(seconds: VoiceStageDeadline.gatewayReply.seconds, stage: "gateway response") {
@@ -388,7 +414,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             let answer = reply.spokenText
             guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
             lastAssistantText = answer
-            conversations.append(role: "assistant", text: answer, to: conversationID)
+            if !conversations.append(role: "assistant", text: answer, to: conversationID) {
+                errorMessage = "The response was received but could not be saved to local chat history. It can be exported only if still visible in this session."
+                captionText = "Response received; local transcript storage failed."
+            }
             await speak(answer, operationID: operationID)
         } catch is CancellationError {
             guard activeOperationID == operationID else { return }
@@ -421,7 +450,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         for item in outboxStore.pending {
             guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
             if safetyStore.isConversationBlocked(item.conversationID) {
-                outboxStore.remove(id: item.id)
+                guard outboxStore.remove(id: item.id) else {
+                    errorMessage = "A queued message for a locally blocked conversation could not be removed from protected storage. It will remain unsent."
+                    captionText = "Outbox cleanup needs attention."
+                    break
+                }
                 syncOutboxCount()
                 continue
             }
@@ -436,8 +469,16 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 guard outboxStore.pending.contains(where: { $0.id == item.id }) else { break }
                 let answer = reply.spokenText
                 guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
-                conversations.append(role: "assistant", text: answer, to: item.conversationID)
-                outboxStore.remove(id: item.id)
+                guard conversations.append(role: "assistant", text: answer, to: item.conversationID) else {
+                    errorMessage = "The gateway answered, but the response could not be saved locally. The queued message remains and may be delivered again if retried."
+                    captionText = "Local chat storage failed after delivery; review before retrying to avoid a duplicate request."
+                    break
+                }
+                guard outboxStore.remove(id: item.id) else {
+                    errorMessage = "The response was saved, but the outbox item could not be removed. Review it before retrying to avoid a duplicate request."
+                    captionText = "Outbox cleanup failed after delivery."
+                    break
+                }
                 syncOutboxCount()
                 if conversations.activeConversationID == item.conversationID {
                     lastAssistantText = answer
