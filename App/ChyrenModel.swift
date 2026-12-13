@@ -369,6 +369,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 syncOutboxCount()
                 errorMessage = nil
                 state = .offline
+                transitionVoice(to: .error)
                 captionText = "Connection lost. Your message is saved locally and will send when the gateway reconnects."
             } else {
                 errorMessage = error.localizedDescription
@@ -740,6 +741,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             } catch {
                 guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
                 voiceLogger.error("turn=\(operationID, privacy: .public) stage=video_prefetch_failed; audio_fallback=true")
+                captionText += " Lip-sync is taking too long. The current clip will finish, then the rest will continue with a still portrait and audio."
                 pendingAudioFallbackChunks = Array(chunks.dropFirst(index))
                 videoSynthesisFinished = true
                 if speechVideoPlayer?.currentItem == nil && speechVideoPlayer?.items().isEmpty != false {
