@@ -1,0 +1,41 @@
+import Foundation
+
+/// A word/phoneme interval returned by Chyren's Kokoro af_heart speech service.
+/// All times are relative to the exact audio buffer returned in the same response.
+public struct SpeechSpan: Codable, Equatable, Identifiable, Sendable {
+    public let startMs: Double
+    public let endMs: Double
+    public let mouth: String
+    public let phoneme: String
+    public let word: String
+
+    public var id: String { "\(startMs)-\(endMs)-\(phoneme)-\(word)" }
+
+    public init(startMs: Double, endMs: Double, mouth: String, phoneme: String, word: String) {
+        self.startMs = startMs
+        self.endMs = endMs
+        self.mouth = mouth
+        self.phoneme = phoneme
+        self.word = word
+    }
+}
+
+/// Maps the playback clock to the server-produced phoneme graph. It deliberately
+/// does not estimate lip positions from text or wall-clock time.
+public enum PhonemeTimeline {
+    public static func activeIndex(in spans: [SpeechSpan], at timeMs: Double) -> Int? {
+        guard timeMs.isFinite, timeMs >= 0 else { return nil }
+        return spans.firstIndex { timeMs >= $0.startMs && timeMs < $0.endMs }
+    }
+
+    public static func activeSpan(in spans: [SpeechSpan], at timeMs: Double) -> SpeechSpan? {
+        guard let index = activeIndex(in: spans, at: timeMs) else { return nil }
+        return spans[index]
+    }
+
+    public static func validated(_ spans: [SpeechSpan]) -> [SpeechSpan] {
+        spans
+            .filter { $0.startMs.isFinite && $0.endMs.isFinite && $0.startMs >= 0 && $0.endMs > $0.startMs }
+            .sorted { $0.startMs < $1.startMs }
+    }
+}
