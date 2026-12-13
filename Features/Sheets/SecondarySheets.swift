@@ -297,7 +297,7 @@ struct PrivacyPermissionsSheet: View {
                         get: { model.memoryEnabled },
                         set: { model.setMemoryEnabled($0) }
                     ))
-                    Text("Off by default. When enabled, only notes you explicitly add or replies you explicitly save enter the protected, device-local memory ledger. Chyren does not automatically remember your chats. Turning memory off immediately deletes every saved memory entry on this iPhone. Entries do not expire automatically; they remain until you delete them, turn memory off, or clear local app data. This does not erase chat history or the gateway's separate server ledger.")
+                    Text("Off by default. When enabled, only notes you explicitly add or replies you explicitly save enter the protected, device-local memory ledger. Chyren does not automatically remember your chats. Turning memory off attempts to delete every saved memory entry on this iPhone; Chyren warns if it cannot verify removal. Entries do not expire automatically; they remain until you delete them, turn memory off, or clear local app data. This does not erase chat history or the gateway's separate server ledger.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -593,7 +593,7 @@ struct SettingsSheet: View {
     private var localDataSection: some View {
         Section {
             Toggle("Enable local memory", isOn: memoryBinding)
-            Text("Memory is off by default. Turning it off immediately deletes all saved memory entries. Saved entries have no automatic expiry while memory remains enabled.")
+            Text("Memory is off by default. Turning it off attempts to delete all saved memory entries; Chyren warns if protected-file removal fails. Saved entries have no automatic expiry while memory remains enabled.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button {
