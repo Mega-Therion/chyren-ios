@@ -7,6 +7,12 @@ enum AppSheet: String, Identifiable, Equatable {
     var id: String { rawValue }
 }
 
+private struct SpeechAudioSegment {
+    let data: Data
+    let spans: [SpeechSpan]
+    let durationMs: Int
+}
+
 @MainActor
 final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var state: AvatarState
@@ -29,6 +35,9 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var recordingURL: URL?
     private var player: AVAudioPlayer?
     private var playbackTimer: Timer?
+    private var speechQueue: [SpeechAudioSegment] = []
+    private var currentSpeechSegment = 0
+    private var playbackOffsetMs = 0.0
 
     private var turnTask: Task<Void, Never>?
     private var pushToTalkHeld = false
@@ -215,33 +224,97 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func speak(_ text: String) async {
         guard !Task.isCancelled else { return }
         state = .thinking
-        captionText = "Preparing Chyren's voice…"
+        captionText = text
+        spans = []
+        activeSpanIndex = nil
+        speechQueue = []
+        currentSpeechSegment = 0
+        playbackOffsetMs = 0
         do {
-            let clip = try await gateway.speak(text)
+            for chunk in speechChunks(text) {
+                try Task.checkCancellation()
+                let clip = try await gateway.speak(chunk)
+                guard let data = Data(base64Encoded: clip.audioBase64) else { throw GatewayClientError.invalidAudio }
+                speechQueue.append(SpeechAudioSegment(
+                    data: data,
+                    spans: PhonemeTimeline.validated(clip.spans),
+                    durationMs: clip.durationMs
+                ))
+            }
             try Task.checkCancellation()
-            guard let data = Data(base64Encoded: clip.audioBase64) else { throw GatewayClientError.invalidAudio }
-            spans = PhonemeTimeline.validated(clip.spans)
-            activeSpanIndex = nil
-            captionText = clip.text.isEmpty ? text : clip.text
-            let audioPlayer = try AVAudioPlayer(data: data)
-            audioPlayer.delegate = self
-            audioPlayer.prepareToPlay()
-            player = audioPlayer
-            state = .speaking
-            guard audioPlayer.play() else { throw GatewayClientError.http(0, "Chyren's audio could not start playing.") }
+            guard !speechQueue.isEmpty else { throw GatewayClientError.invalidAudio }
+            try startNextSpeechSegment()
             playbackTimer?.invalidate()
-            playbackTimer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { [weak self, weak audioPlayer] _ in
-                guard let self, let audioPlayer else { return }
+            playbackTimer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { [weak self] _ in
+                guard let self else { return }
                 Task { @MainActor in
-                    self.activeSpanIndex = PhonemeTimeline.activeIndex(in: self.spans, at: audioPlayer.currentTime * 1000)
+                    guard let currentPlayer = self.player else { return }
+                    let audioClock = self.playbackOffsetMs + currentPlayer.currentTime * 1000
+                    self.activeSpanIndex = PhonemeTimeline.activeIndex(in: self.spans, at: audioClock)
                 }
             }
         } catch is CancellationError {
-            state = .paused
+            finishSpeech()
         } catch {
             errorMessage = error.localizedDescription
+            finishSpeech()
             state = .offline
         }
+    }
+
+    private func startNextSpeechSegment() throws {
+        guard speechQueue.indices.contains(currentSpeechSegment) else {
+            finishSpeech()
+            return
+        }
+        let segment = speechQueue[currentSpeechSegment]
+        spans.append(contentsOf: segment.spans.map { $0.offset(by: playbackOffsetMs) })
+        let audioPlayer = try AVAudioPlayer(data: segment.data)
+        audioPlayer.delegate = self
+        audioPlayer.prepareToPlay()
+        player = audioPlayer
+        guard audioPlayer.play() else {
+            throw GatewayClientError.http(0, "Chyren's audio could not start playing.")
+        }
+        state = .speaking
+    }
+
+    private func finishSpeech() {
+        playbackTimer?.invalidate()
+        playbackTimer = nil
+        player = nil
+        speechQueue = []
+        currentSpeechSegment = 0
+        activeSpanIndex = nil
+        state = gatewayConnected ? .paused : .offline
+    }
+
+    private func speechChunks(_ text: String, maximumUTF16: Int = 1_100) -> [String] {
+        var remaining = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var chunks: [String] = []
+        while remaining.utf16.count > maximumUTF16 {
+            var cursor = remaining.startIndex
+            var lastBoundary: String.Index?
+            var used = 0
+            while cursor < remaining.endIndex {
+                let character = remaining[cursor]
+                let units = String(character).utf16.count
+                if used + units > maximumUTF16 { break }
+                used += units
+                let next = remaining.index(after: cursor)
+                if character.isWhitespace || ".!?;:\\n".contains(character) {
+                    lastBoundary = next
+                }
+                cursor = next
+            }
+            let cut = lastBoundary ?? cursor
+            guard cut > remaining.startIndex else { break }
+            let chunk = remaining[..<cut].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !chunk.isEmpty { chunks.append(chunk) }
+            remaining = String(remaining[cut...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if !remaining.isEmpty { chunks.append(remaining) }
+        return chunks
     }
 
     func interrupt() {
@@ -259,6 +332,10 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
         player = nil
         playbackTimer?.invalidate()
         playbackTimer = nil
+        speechQueue = []
+        currentSpeechSegment = 0
+        playbackOffsetMs = 0
+        spans = []
         activeSpanIndex = nil
         state = gatewayConnected ? .paused : .offline
         captionText = "Paused. Tap and hold to speak when you're ready."
@@ -281,10 +358,26 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        playbackTimer?.invalidate()
-        playbackTimer = nil
-        activeSpanIndex = nil
-        self.player = nil
-        state = gatewayConnected ? .paused : .offline
+        guard flag else {
+            errorMessage = "Chyren's audio playback stopped unexpectedly."
+            finishSpeech()
+            return
+        }
+        let fallbackDuration = speechQueue.indices.contains(currentSpeechSegment)
+            ? Double(speechQueue[currentSpeechSegment].durationMs)
+            : 0
+        playbackOffsetMs += player.duration > 0 ? player.duration * 1000 : fallbackDuration
+        currentSpeechSegment += 1
+        if currentSpeechSegment < speechQueue.count {
+            do {
+                try startNextSpeechSegment()
+            } catch {
+                errorMessage = error.localizedDescription
+                finishSpeech()
+                state = .offline
+            }
+        } else {
+            finishSpeech()
+        }
     }
 }
