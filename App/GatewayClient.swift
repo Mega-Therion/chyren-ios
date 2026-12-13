@@ -26,7 +26,37 @@ struct ChatReply: Decodable, Sendable {
     let threadId: String?
     let status: String?
     let ticket: TicketInfo?
-    let safety: ChatSafetyMetadata? = nil
+    let safety: ChatSafetyMetadata?
+
+    init(
+        answer: String?,
+        response: String?,
+        threadId: String?,
+        status: String?,
+        ticket: TicketInfo?,
+        safety: ChatSafetyMetadata? = nil
+    ) {
+        self.answer = answer
+        self.response = response
+        self.threadId = threadId
+        self.status = status
+        self.ticket = ticket
+        self.safety = safety
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case answer, response, threadId, status, ticket, safety
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        answer = try values.decodeIfPresent(String.self, forKey: .answer)
+        response = try values.decodeIfPresent(String.self, forKey: .response)
+        threadId = try values.decodeIfPresent(String.self, forKey: .threadId)
+        status = try values.decodeIfPresent(String.self, forKey: .status)
+        ticket = try values.decodeIfPresent(TicketInfo.self, forKey: .ticket)
+        safety = try values.decodeIfPresent(ChatSafetyMetadata.self, forKey: .safety)
+    }
 
     /// The client fails closed for explicit gateway moderation states other than "allowed".
     /// Absence of this metadata is a backend integration gap, not proof that filtering occurred.
