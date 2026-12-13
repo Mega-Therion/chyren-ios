@@ -20,7 +20,7 @@ public enum SpeechTextChunker {
         var chunks = greedyChunks(clean, maximumUTF16: maximumUTF16)
         if let first = chunks.first, first.utf16.count > firstChunkMaximumUTF16 {
             let firstParts = greedyChunks(first, maximumUTF16: firstChunkMaximumUTF16)
-            chunks = firstParts + chunks.dropFirst()
+            chunks = firstParts + Array(chunks.dropFirst())
         }
         return chunks
     }
