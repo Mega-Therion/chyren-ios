@@ -7,13 +7,16 @@ enum AvatarState: String, CaseIterable, Identifiable, Equatable {
 
 enum ChyrenTheme {
     static let void = Color(hex: 0x060605)
-    static let surface = Color(hex: 0x11110F)
-    static let raised = Color(hex: 0x1B1B18)
+    static let surface = Color(hex: 0x1A1917)
+    static let raised = Color(hex: 0x22201E)
     static let gold = Color(hex: 0xF5B700)
     static let cyan = Color(hex: 0x22D3EE)
-    static let ink = Color(hex: 0xF4F2EA)
-    static let muted = Color(hex: 0x92918A)
-    static let danger = Color(hex: 0xFF6B62)
+    static let ink = Color(hex: 0xF9F8F6)
+    static let muted = Color(hex: 0xB0AEAA)
+    static let danger = Color(hex: 0xFF676F)
+    static let line = Color(hex: 0x2C2A26)
+    static let success = Color(hex: 0x61DF84)
+    static let warning = Color(hex: 0xFFC047)
 
     static func stateColor(_ state: AvatarState) -> Color {
         switch state {
@@ -49,16 +52,16 @@ struct Eyebrow: View {
     }
 }
 
-struct GlassPanel<Content: View>: View {
+struct SurfacePanel<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(.white.opacity(0.10), lineWidth: 1)
+                    .stroke(ChyrenTheme.line, lineWidth: 1)
             }
     }
 }
