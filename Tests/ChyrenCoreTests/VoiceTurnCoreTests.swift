@@ -1,7 +1,7 @@
 import XCTest
 @testable import ChyrenCore
 
-final class VoiceTurnCoreTests: XCTestCase {
+(actor)final class VoiceTurnCoreTests: XCTestCase {
     func testLegalTurnLifecycle() {
         var machine = VoiceTurnStateMachine()
         XCTAssertTrue(machine.transition(to: .listening))
@@ -45,12 +45,17 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertTrue(machine.transition(to: .idle))
     }
 
-    func testCancelledThenLateOldResponseCannotPassGenerationGuard() {
+    func testCancelledThenLateOldResponseCannotPassGenerationGuard() async {
         var gate = TurnGenerationGate()
         let old = gate.begin()
+        let response = DelayedVoiceResponse()
+        let work = Task { await response.wait() }
+        await Task.yield() // The simulated network call is now suspended.
         gate.invalidate()
         let new = gate.begin()
-        XCTAssertFalse(gate.accepts(old), "late network completion must be discarded")
+        await response.complete(old) // The old response arrives after the new turn began.
+        let lateToken = await work.value
+        XCTAssertFalse(gate.accepts(lateToken), "a cancelled network result must not reach playback")
         XCTAssertTrue(gate.accepts(new))
     }
 
