@@ -1,6 +1,6 @@
 # Chyren for iOS
 
-A native SwiftUI, avatar-first client for the existing Chyren gateway. The app uses the locked canonical portrait/video assets, a full-screen portrait experience, push-to-talk voice input, local Whisper transcription through the gateway, Chyren chat, and Kokoro `af_heart` speech output with a synchronized phoneme timeline.
+A native SwiftUI, avatar-first client for the existing Chyren gateway. The app uses the locked canonical portrait/video assets, a full-screen portrait experience, push-to-talk voice input, local Whisper transcription through the gateway, Chyren chat, and Kokoro `af_heart` speech output with a synchronized, duration-proportional phoneme timeline.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ The default gateway URL is `https://mega.tail66dca4.ts.net`. Change it in Settin
 - Release to send. A recording is capped at 90 seconds and uploaded as M4A to `POST /speech/transcribe`.
 - The transcript is sent to `POST /api/chat` with the existing voice style and thread ID.
 - Kokoro speech is requested from `POST /speech/speak`. Short-first chunks let playback begin while later chunks are synthesized.
-- Server-supplied word/phoneme spans are aligned to the actual `AVAudioPlayer` playback clock. The graph is a timing visualization; the bundled video is a looped canonical portrait, not a per-phoneme face-rig.
+- Server-supplied word/phoneme spans are aligned to the actual `AVAudioPlayer` playback clock, including accumulated audio-chunk offsets. The graph preserves actual cue durations and silence gaps. The bundled video is a looped canonical portrait, not a per-phoneme face rig.
 
 See [Architecture](docs/ARCHITECTURE.md), [Voice timing](docs/VOICE_TIMING.md), [Privacy](docs/PRIVACY.md), and [App Store readiness](docs/APP_STORE.md).
 
@@ -45,8 +45,7 @@ Voice capture is user-initiated and foreground-only. The app keeps separate devi
 
 ## Release status
 
-This is a development build. The repository includes a native Xcode project, CI build/test workflow, app icon generation from the canonical portrait, and first-run AI disclosure. It has **not** been built on a Mac or tested on a physical iPhone in this environment, and it has not been submitted to TestFlight or the App Store. See the remaining release gates in [APP_STORE.md](docs/APP_STORE.md).
-
+The current PR head has passed a macOS 15 / Xcode 16.4 GitHub Actions iOS Simulator build, portable Swift core tests, canonical portrait app-icon generation, and the 22-screen Stitch source-archive check. Those checks do not replace physical-iPhone QA, visual screenshot parity, gateway privacy/reporting readiness, or a target-device voice timing benchmark. The PR remains draft/open/unmerged; no TestFlight upload or App Store submission has occurred. See the remaining release gates in [APP_STORE.md](docs/APP_STORE.md).
 
 ## Design, timing and release evidence
 
