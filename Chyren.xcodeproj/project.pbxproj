@@ -28,6 +28,7 @@
     000000000000000000000063 /* VoiceTurnCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000064 /* VoiceTurnCore.swift */; };
     000000000000000000000065 /* ProtectedLocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000066 /* ProtectedLocalStore.swift */; };
     000000000000000000000067 /* LocalSafetyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000068 /* LocalSafetyStore.swift */; };
+    000000000000000000000069 /* ChyrenLocalDataPurger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000070 /* ChyrenLocalDataPurger.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -55,6 +56,7 @@
     000000000000000000000064 /* VoiceTurnCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTurnCore.swift; sourceTree = "<group>"; };
     000000000000000000000066 /* ProtectedLocalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtectedLocalStore.swift; sourceTree = "<group>"; };
     000000000000000000000068 /* LocalSafetyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSafetyStore.swift; sourceTree = "<group>"; };
+    000000000000000000000070 /* ChyrenLocalDataPurger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChyrenLocalDataPurger.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -144,7 +146,7 @@
     };
     000000000000000000000045 /* ChyrenCore */ = {
       isa = PBXGroup;
-      children = (000000000000000000000024 /* PhonemeTimeline.swift */, 000000000000000000000058 /* SpeechTextChunker.swift */, 000000000000000000000064 /* VoiceTurnCore.swift */, 000000000000000000000066 /* ProtectedLocalStore.swift */);
+      children = (000000000000000000000024 /* PhonemeTimeline.swift */, 000000000000000000000058 /* SpeechTextChunker.swift */, 000000000000000000000064 /* VoiceTurnCore.swift */, 000000000000000000000066 /* ProtectedLocalStore.swift */, 000000000000000000000070 /* ChyrenLocalDataPurger.swift */);
       path = ChyrenCore;
       sourceTree = "<group>";
     };
@@ -233,7 +235,8 @@
         000000000000000000000061 /* OutboxStore.swift in Sources */,
         000000000000000000000063 /* VoiceTurnCore.swift in Sources */,
         000000000000000000000065 /* ProtectedLocalStore.swift in Sources */,
-        000000000000000000000067 /* LocalSafetyStore.swift in Sources */
+        000000000000000000000067 /* LocalSafetyStore.swift in Sources */,
+        000000000000000000000069 /* ChyrenLocalDataPurger.swift in Sources */
       );
       runOnlyForDeploymentPostprocessing = 0;
     };
