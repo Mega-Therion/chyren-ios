@@ -1,0 +1,199 @@
+import Foundation
+
+struct PairGrant: Decodable {
+    let deviceId: String
+    let label: String
+    let token: String
+}
+
+struct DeviceIdentity: Decodable {
+    let deviceId: String
+    let label: String
+}
+
+struct GatewayHealth: Decodable {
+    let ok: Bool
+}
+
+struct ChatReply: Decodable {
+    let answer: String?
+    let response: String?
+    let threadId: String?
+    let status: String?
+    let ticket: TicketInfo?
+
+    var spokenText: String { (answer ?? response ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+struct TicketInfo: Decodable {
+    let id: String?
+    let state: String?
+    let reason: String?
+}
+
+private struct TicketEnvelope: Decodable {
+    let ticket: TicketInfo
+    let result: TicketResult?
+}
+private struct TicketResult: Decodable {
+    let text: String?
+}
+private struct TranscriptionReply: Decodable { let text: String }
+struct SpeechClip: Decodable {
+    let text: String
+    let audioBase64: String
+    let sampleRate: Int
+    let durationMs: Int
+    let spans: [SpeechSpan]
+}
+private struct GatewayFailure: Decodable { let error: String? }
+
+enum GatewayClientError: LocalizedError {
+    case invalidURL
+    case unpaired
+    case unauthorized
+    case http(Int, String)
+    case emptyAnswer
+    case invalidAudio
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidURL: return "Enter a valid HTTPS Chyren gateway URL. HTTP is allowed only for localhost."
+        case .unpaired: return "This device is not paired. Enter a one-time pairing code in Settings."
+        case .unauthorized: return "The gateway rejected this device token. Pair this device again."
+        case .http(let code, let message): return "Gateway error (HTTP \(code)): \(message)"
+        case .emptyAnswer: return "The gateway returned no answer."
+        case .invalidAudio: return "The speech service returned an invalid audio buffer."
+        }
+    }
+}
+
+/// Client for the existing Chyren mobile gateway. No provider keys are stored in this app.
+final class GatewayClient {
+    static let defaultURL = "https://mega.tail66dca4.ts.net"
+    private let urlKey = "chyren.gateway.url"
+    private let session: URLSession
+
+    init(session: URLSession = .shared) { self.session = session }
+
+    var baseURLString: String {
+        get { UserDefaults.standard.string(forKey: urlKey) ?? Self.defaultURL }
+        set { UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/")), forKey: urlKey) }
+    }
+
+    var isPaired: Bool { SecureTokenStore.read()?.isEmpty == false }
+
+    func pair(code: String) async throws {
+        let grant: PairGrant = try await request(
+            path: "/pair/claim",
+            method: "POST",
+            body: ["code": code.trimmingCharacters(in: .whitespacesAndNewlines)],
+            authenticated: false,
+            timeout: 15
+        )
+        try SecureTokenStore.save(grant.token)
+    }
+
+    func forgetDevice() { SecureTokenStore.delete() }
+
+    func health() async throws -> GatewayHealth {
+        try await request(path: "/health", method: "GET", authenticated: false, timeout: 8)
+    }
+
+    func identity() async throws -> DeviceIdentity {
+        try await request(path: "/me", method: "GET", timeout: 8)
+    }
+
+    func chat(_ message: String, threadId: String) async throws -> ChatReply {
+        var reply: ChatReply = try await request(
+            path: "/api/chat",
+            method: "POST",
+            body: ["message": message, "threadId": threadId, "sources": 4, "style": "voice"],
+            timeout: 120
+        )
+        if reply.status == "pending", let ticketId = reply.ticket?.id {
+            for _ in 0..<45 {
+                try Task.checkCancellation()
+                try await Task.sleep(for: .seconds(2))
+                let envelope: TicketEnvelope = try await request(
+                    path: "/tickets/\(ticketId)",
+                    method: "GET",
+                    timeout: 15
+                )
+                if envelope.ticket.state == "done", let text = envelope.result?.text, !text.isEmpty {
+                    reply = ChatReply(answer: text, response: text, threadId: reply.threadId, status: "done", ticket: envelope.ticket)
+                    return reply
+                }
+                if envelope.ticket.state == "failed" {
+                    throw GatewayClientError.http(502, envelope.ticket.reason ?? "The turn failed.")
+                }
+            }
+            throw GatewayClientError.http(504, "The answer did not arrive in time.")
+        }
+        guard !reply.spokenText.isEmpty else { throw GatewayClientError.emptyAnswer }
+        return reply
+    }
+
+    func transcribe(audio: Data, mimeType: String = "audio/mp4") async throws -> String {
+        let payload: TranscriptionReply = try await request(
+            path: "/speech/transcribe",
+            method: "POST",
+            body: ["audioBase64": audio.base64EncodedString(), "mimeType": mimeType],
+            timeout: 90
+        )
+        let text = payload.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw GatewayClientError.emptyAnswer }
+        return text
+    }
+
+    func speak(_ text: String) async throws -> SpeechClip {
+        let clip: SpeechClip = try await request(
+            path: "/speech/speak",
+            method: "POST",
+            body: ["text": text],
+            timeout: 90
+        )
+        guard Data(base64Encoded: clip.audioBase64) != nil else { throw GatewayClientError.invalidAudio }
+        return clip
+    }
+
+    private func request<T: Decodable>(
+        path: String,
+        method: String,
+        body: [String: Any]? = nil,
+        authenticated: Bool = true,
+        timeout: TimeInterval
+    ) async throws -> T {
+        guard var components = URLComponents(string: baseURLString),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host?.lowercased(),
+              (scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1", "::1"].contains(host))) else {
+            throw GatewayClientError.invalidURL
+        }
+        components.path = path
+        guard let url = components.url else { throw GatewayClientError.invalidURL }
+
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = method
+        if let body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if authenticated {
+            guard let token = SecureTokenStore.read(), !token.isEmpty else { throw GatewayClientError.unpaired }
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw GatewayClientError.http(0, "No HTTP response.") }
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                SecureTokenStore.delete()
+                throw GatewayClientError.unauthorized
+            }
+            let failure = try? JSONDecoder().decode(GatewayFailure.self, from: data)
+            throw GatewayClientError.http(http.statusCode, failure?.error ?? "Request failed.")
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+}
