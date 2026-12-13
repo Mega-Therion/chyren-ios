@@ -180,7 +180,6 @@ struct AvatarView: View {
                 TypedChatSheet(model: model, initialPrompt: pendingChatPrompt, onDismiss: { pendingChatPrompt = nil })
             }
         }
-        .task { await model.refreshConnection() }
     }
 
     private var header: some View {
@@ -284,6 +283,7 @@ struct AvatarView: View {
                         .onEnded { _ in model.endPushToTalk() }
                 )
                 .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(model.isRecording ? "Microphone live. Stop and send." : "Press and hold to speak.")
                 .accessibilityHint("VoiceOver users can use the custom actions to start or stop a recording.")
                 .accessibilityAction(named: Text("Start recording")) { model.beginPushToTalk() }
