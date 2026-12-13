@@ -168,7 +168,7 @@ private struct MeetChyrenView: View {
                     Text("Meet Chyren")
                         .font(.custom("Archivo", size: 32, relativeTo: .largeTitle))
                         .foregroundStyle(ChyrenTheme.ink)
-                    Text("A direct, private interface to your paired Chyren gateway.")
+                    Text("A direct interface to the Chyren gateway you choose and pair with. Gateway operators control their own retention and processing.")
                         .font(.custom("Geist", size: 18, relativeTo: .title3))
                         .foregroundStyle(ChyrenTheme.ink)
                         .multilineTextAlignment(.center)
