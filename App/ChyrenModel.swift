@@ -148,6 +148,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
                 captionText = "Listening. Release to send your turn."
             } catch {
                 self.pushToTalkHeld = false
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
                 errorMessage = error.localizedDescription
                 state = .offline
             }
@@ -199,7 +200,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
             state = .paused
         } catch {
             errorMessage = error.localizedDescription
-            state = gateway.isPaired ? .offline : .offline
+            state = .offline
             captionText = "The turn did not complete. Your saved conversation is still here."
         }
     }
@@ -349,6 +350,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
     private func finishSpeech() {
         playbackTimer?.invalidate()
         playbackTimer = nil
+        player?.stop()
         player = nil
         speechQueue = []
         currentSpeechSegment = 0
@@ -367,11 +369,13 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         turnTask?.cancel()
         turnTask = nil
         if isRecording {
-            recorder?.stop()
+            isRecording = false
+            let activeRecorder = recorder
             recorder = nil
+            activeRecorder?.stop()
             if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
             recordingURL = nil
-            isRecording = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
         player?.stop()
         player = nil
@@ -414,6 +418,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
             if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
             recordingURL = nil
             pushToTalkHeld = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             errorMessage = "The microphone recording did not finish successfully."
             state = .offline
         }
