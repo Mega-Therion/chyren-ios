@@ -92,7 +92,7 @@ final class ConversationStore: ObservableObject {
     func deleteAll() {
         conversations.removeAll()
         UserDefaults.standard.removeObject(forKey: activeKey)
-        _ = createConversation()
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     func exportURL() throws -> URL {
