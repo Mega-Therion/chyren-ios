@@ -10,6 +10,7 @@ struct ChyrenApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isUnlocked = false
     @State private var lockError: String?
+    @State private var privacyShieldVisible = false
 
     init() {
         _model = StateObject(wrappedValue: ChyrenModel())
@@ -35,6 +36,26 @@ struct ChyrenApp: App {
             }
             .environmentObject(model)
             .preferredColorScheme(.dark)
+            .overlay {
+                if privacyShieldVisible {
+                    ZStack {
+                        ChyrenTheme.void.ignoresSafeArea()
+                        VStack(spacing: 12) {
+                            Image("ChyrenMark").resizable().scaledToFit().frame(width: 64, height: 64)
+                            Text("Chyren is protected")
+                                .font(.custom("Archivo", size: 20, relativeTo: .title2))
+                                .foregroundStyle(ChyrenTheme.ink)
+                            Text("Conversation content is hidden while the app is inactive.")
+                                .font(.footnote)
+                                .foregroundStyle(ChyrenTheme.muted)
+                        }
+                        .padding(28)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Chyren is protected. Conversation content is hidden while the app is inactive.")
+                    .zIndex(1000)
+                }
+            }
             .task {
                 model.setAppActive(true)
                 await model.refreshConnection()
@@ -54,10 +75,12 @@ struct ChyrenApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background || phase == .inactive {
+                    privacyShieldVisible = true
                     model.interrupt()
                     model.setAppActive(false)
                     if phase == .background && biometricLockEnabled { isUnlocked = false }
                 } else if phase == .active {
+                    privacyShieldVisible = false
                     model.setAppActive(true)
                     if biometricLockEnabled && !isUnlocked { authenticate() }
                     if model.pendingOutboxCount > 0 {
