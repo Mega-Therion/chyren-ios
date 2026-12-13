@@ -4,6 +4,7 @@ struct AvatarView: View {
     @EnvironmentObject private var model: ChyrenModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedMemoryEntry: LocalMemoryEntry?
+    @State private var pendingChatPrompt: String?
 
     var body: some View {
         GeometryReader { geometry in
@@ -79,12 +80,21 @@ struct AvatarView: View {
             switch sheet {
             case .menu:
                 MenuSheet(
-                    onChat: { model.activeSheet = .typed },
+                    onChat: { model.activeSheet = .chatHome },
                     onMemory: { model.activeSheet = .memory },
                     onCrew: { model.activeSheet = .crew },
                     onPortal: { model.activeSheet = .portal },
                     onPrivacy: { model.activeSheet = .privacy },
                     onSettings: { model.activeSheet = .settings }
+                )
+            case .chatHome:
+                ChatHomeSheet(
+                    model: model,
+                    conversations: model.conversations,
+                    onOpenChat: { prompt in
+                        pendingChatPrompt = prompt
+                        model.activeSheet = .typed
+                    }
                 )
             case .memory:
                 MemorySheet(
@@ -93,7 +103,7 @@ struct AvatarView: View {
                     memoryEnabled: model.memoryEnabled,
                     onAddMemory: { selectedMemoryEntry = nil; model.activeSheet = .ledgerEntry },
                     onOpenEntry: { entry in selectedMemoryEntry = entry; model.activeSheet = .ledgerEntry },
-                    onOpenChat: { model.activeSheet = .typed },
+                    onOpenChat: { model.activeSheet = .chatHome },
                     onOpenPrivacy: { model.activeSheet = .privacy },
                     onDeleteAll: model.deleteSavedMemory
                 )
@@ -122,7 +132,7 @@ struct AvatarView: View {
             case .settings:
                 SettingsSheet(model: model)
             case .typed:
-                TypedChatSheet(model: model)
+                TypedChatSheet(model: model, initialPrompt: pendingChatPrompt, onDismiss: { pendingChatPrompt = nil })
             }
         }
         .task { await model.refreshConnection() }
