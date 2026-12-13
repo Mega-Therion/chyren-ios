@@ -11,7 +11,7 @@ public struct VoiceTurnStateMachine: Sendable {
         if next == phase { return true }
         let allowed: Set<VoiceTurnPhase>
         switch phase {
-        case .idle: allowed = [.listening, .thinking, .error]
+        case .idle: allowed = [.listening, .thinking, .interrupted, .error]
         case .listening: allowed = [.thinking, .interrupted, .error]
         case .thinking: allowed = [.speaking, .idle, .interrupted, .error]
         case .speaking: allowed = [.speaking, .idle, .interrupted, .error]
