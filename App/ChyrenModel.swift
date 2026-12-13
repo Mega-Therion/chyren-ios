@@ -16,6 +16,9 @@ private struct SpeechAudioSegment {
 
 @MainActor
 final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlayerDelegate, @preconcurrency AVAudioRecorderDelegate {
+    private static let maximumQueuedVideoClips = 3
+    private static let maximumQueuedVideoBytes = 24 * 1024 * 1024
+
     @Published var state: AvatarState
     @Published var isRecording = false
     @Published var gatewayConnected = false
@@ -57,6 +60,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var videoItemObserver: NSObjectProtocol?
     private var videoTimeObserver: Any?
     private var videoItemFiles: [ObjectIdentifier: URL] = [:]
+    private var videoItemByteCounts: [ObjectIdentifier: Int] = [:]
+    private var queuedVideoBytes = 0
     private var videoFallbackAudio: [ObjectIdentifier: SpeechAudioSegment] = [:]
     private var videoStatusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     private var resumingVideoAfterAudioFallback = false
@@ -71,6 +76,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var activeOperationID: UInt64 { operationGate.current }
     private var activeSpeechOperationID: UInt64?
     private var voiceStateMachine = VoiceTurnStateMachine()
+    private var shouldDegradeVideoForDeviceState: Bool {
+        let thermal = ProcessInfo.processInfo.thermalState
+        return ProcessInfo.processInfo.isLowPowerModeEnabled || thermal == .serious || thermal == .critical
+    }
     private var latencyLedger = VoiceLatencyLedger()
     private let voiceLogger = Logger(subsystem: "com.megatherion.chyren", category: "voice-latency")
     private var audioObservers: [NSObjectProtocol] = []
@@ -573,6 +582,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private func removeQueuedVideoFiles() {
         for url in videoItemFiles.values { try? FileManager.default.removeItem(at: url) }
         videoItemFiles.removeAll()
+        videoItemByteCounts.removeAll()
+        queuedVideoBytes = 0
         videoFallbackAudio.removeAll()
         videoStatusObservations.removeAll()
     }
@@ -609,6 +620,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let audioSession = AVAudioSession.sharedInstance()
         try audioSession.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
         try audioSession.setActive(true)
+        guard videoItemFiles.count < Self.maximumQueuedVideoClips,
+              queuedVideoBytes + data.count <= Self.maximumQueuedVideoBytes else {
+            throw GatewayClientError.stageTimeout("video queue memory budget")
+        }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-speech-\(UUID().uuidString).mp4")
         try data.write(to: url, options: .atomic)
         guard let audioData = Data(base64Encoded: clip.audioBase64), !audioData.isEmpty else {
@@ -625,7 +640,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let queue = speechVideoPlayer ?? AVQueuePlayer()
         queue.actionAtItemEnd = .advance
         queue.insert(item, after: nil)
-        videoItemFiles[ObjectIdentifier(item)] = url
+        videoItemFiles[itemID] = url
+        videoItemByteCounts[itemID] = data.count
+        queuedVideoBytes += data.count
         if !videoPlaybackDegraded {
             spans.append(contentsOf: cues.map { $0.offset(by: videoPlaybackOffsetMs) })
             videoPlaybackOffsetMs += clip.durationMs
@@ -657,6 +674,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         if let url = videoItemFiles.removeValue(forKey: itemID) {
             try? FileManager.default.removeItem(at: url)
         }
+        queuedVideoBytes = max(0, queuedVideoBytes - (videoItemByteCounts.removeValue(forKey: itemID) ?? 0))
         guard operationGate.accepts(turnID), let queue = speechVideoPlayer,
               queue.currentItem == nil, queue.items().isEmpty else { return }
         if let fallback = pendingAudioFallbackChunks {
@@ -696,6 +714,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         if let url = videoItemFiles.removeValue(forKey: itemID) {
             try? FileManager.default.removeItem(at: url)
         }
+        queuedVideoBytes = max(0, queuedVideoBytes - (videoItemByteCounts.removeValue(forKey: itemID) ?? 0))
         queue.pause()
         if queue.currentItem === item { queue.advanceToNextItem() }
 
@@ -728,11 +747,17 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         for (index, chunk) in chunks.enumerated() {
             do {
                 try Task.checkCancellation()
+                if shouldDegradeVideoForDeviceState || videoPlaybackDegraded {
+                    throw GatewayClientError.stageTimeout("thermal/low-power video degradation")
+                }
                 let clip = try await withStageTimeout(seconds: VoiceStageDeadline.videoChunk.seconds, stage: "lip-sync video render") {
                     try await self.gateway.speakVideo(chunk, voice: "af_heart")
                 }
                 try Task.checkCancellation()
                 guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+                if shouldDegradeVideoForDeviceState || videoPlaybackDegraded {
+                    throw GatewayClientError.stageTimeout("thermal/low-power video degradation")
+                }
                 try enqueueSpeechVideo(clip, turnID: operationID)
                 let spoken = clip.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !spoken.isEmpty { captionText += " " + spoken }
@@ -741,7 +766,13 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             } catch {
                 guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
                 voiceLogger.error("turn=\(operationID, privacy: .public) stage=video_prefetch_failed; audio_fallback=true")
-                captionText += " Lip-sync is taking too long. The current clip will finish, then the rest will continue with a still portrait and audio."
+                if shouldDegradeVideoForDeviceState {
+                    forcePortraitFallback = true
+                    videoPlaybackDegraded = true
+                    captionText += " Low Power Mode or thermal pressure: switching to a still portrait and audio."
+                } else {
+                    captionText += " Lip-sync is taking too long. The current clip will finish, then the rest will continue with a still portrait and audio."
+                }
                 pendingAudioFallbackChunks = Array(chunks.dropFirst(index))
                 videoSynthesisFinished = true
                 if speechVideoPlayer?.currentItem == nil && speechVideoPlayer?.items().isEmpty != false {
@@ -794,6 +825,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
 
         do {
+            if shouldDegradeVideoForDeviceState {
+                throw GatewayClientError.stageTimeout("Low Power Mode / thermal video degradation")
+            }
             let firstVideo = try await withStageTimeout(seconds: VoiceStageDeadline.firstVideo.seconds, stage: "first lip-sync video") {
                 try await self.gateway.speakVideo(firstVideoChunk, voice: "af_heart")
             }
@@ -813,8 +847,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         } catch {
             guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
             forcePortraitFallback = true
+            if shouldDegradeVideoForDeviceState { videoPlaybackDegraded = true }
             voiceLogger.error("turn=\(operationID, privacy: .public) stage=video_first_chunk_failed; audio_only_fallback=true")
-            captionText = "Lip-sync video unavailable or too slow. Using Kokoro audio with a still canonical portrait."
+            captionText = shouldDegradeVideoForDeviceState
+                ? "Low Power Mode or thermal pressure: using Kokoro audio with the canonical still portrait."
+                : "Lip-sync video unavailable or too slow. Using Kokoro audio with a still canonical portrait."
         }
 
         do {
