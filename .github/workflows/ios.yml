@@ -1,11 +1,14 @@
 name: Chyren iOS CI
 
 on:
-  push:
-    branches:
-      - main
-      - "safa/**"
   pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: chyren-ios-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
