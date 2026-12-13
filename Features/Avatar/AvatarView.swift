@@ -143,6 +143,7 @@ struct AvatarView: View {
                     memoryStore: model.memoryStore,
                     conversations: model.conversations,
                     outboxStore: model.outboxStore,
+                    safetyStore: model.safetyStore,
                     memoryEnabled: model.memoryEnabled,
                     onAddMemory: { selectedMemoryEntry = nil; model.activeSheet = .ledgerEntry },
                     onOpenEntry: { entry in selectedMemoryEntry = entry; model.activeSheet = .ledgerEntry },
