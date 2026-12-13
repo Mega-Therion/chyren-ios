@@ -77,9 +77,15 @@ final class LocalSafetyStore: ObservableObject {
         return true
     }
 
-    func removeReport(id: String) {
+    @discardableResult
+    func removeReport(id: String) -> Bool {
+        let previous = pendingReports
         pendingReports.removeAll { $0.id == id }
-        persist()
+        guard persist() else {
+            pendingReports = previous
+            return false
+        }
+        return true
     }
 
     @discardableResult
