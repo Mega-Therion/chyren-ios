@@ -48,7 +48,7 @@ struct MemorySheet: View {
                             .padding(.vertical, 4)
                         }
                         .onDelete { offsets in
-                            for index in offsets {
+                            for index in offsets.sorted(by: >) {
                                 let id = store.conversations[index].id
                                 store.delete(id)
                             }
@@ -81,7 +81,7 @@ struct CrewSheet: View {
             List {
                 Section("Workspace") {
                     ExternalLinkRow(title: "The Block · Notion", subtitle: "Dispatches, decisions and crew coordination", systemImage: "square.stack.3d.up", url: "https://app.notion.com/p/6bf9212a36274234a2c6044029df8439")
-                    ExternalLinkRow(title: "The Hood · GitHub", subtitle: "Source, implementation and verification receipts", systemImage: "chevron.left.forwardslash.chevron.right", url: "https://github.com/Mega-Therion")
+                    ExternalLinkRow(title: "The Hood · GitHub", subtitle: "Source, implementation and verification receipts", systemImage: "chevron.left.forwardslash.chevron.right", url: "https://github.com/Mega-Therion/The-Hood")
                     ExternalLinkRow(title: "Chyren iOS repository", subtitle: "Avatar-first SwiftUI app", systemImage: "iphone", url: "https://github.com/Mega-Therion/chyren-ios")
                 }
                 Section("Current build") {
