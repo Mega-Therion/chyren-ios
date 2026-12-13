@@ -38,22 +38,22 @@ final class PhonemeTimelineTests: XCTestCase {
         XCTAssertEqual(shifted.word, "Hello")
     }
 
-    func testNormalizedGraphWidthsReflectActualCueDurations() {
+    func testNormalizedGraphWidthsReflectActualCueDurations() throws {
         let short = SpeechSpan(startMs: 0, endMs: 50, mouth: "ah", phoneme: "AA", word: "a")
         let long = SpeechSpan(startMs: 50, endMs: 250, mouth: "ee", phoneme: "IY", word: "long")
-        let shortBounds = PhonemeTimeline.normalizedBounds(for: short, timelineStartMs: 0, timelineEndMs: 250)
-        let longBounds = PhonemeTimeline.normalizedBounds(for: long, timelineStartMs: 0, timelineEndMs: 250)
-        XCTAssertEqual(shortBounds?.lowerBound, 0)
-        XCTAssertEqual(shortBounds?.upperBound, 0.2, accuracy: 0.0001)
-        XCTAssertEqual(longBounds?.lowerBound, 0.2, accuracy: 0.0001)
-        XCTAssertEqual(longBounds?.upperBound, 1, accuracy: 0.0001)
+        let shortBounds = try XCTUnwrap(PhonemeTimeline.normalizedBounds(for: short, timelineStartMs: 0, timelineEndMs: 250))
+        let longBounds = try XCTUnwrap(PhonemeTimeline.normalizedBounds(for: long, timelineStartMs: 0, timelineEndMs: 250))
+        XCTAssertEqual(shortBounds.lowerBound, 0, accuracy: 0.0001)
+        XCTAssertEqual(shortBounds.upperBound, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(longBounds.lowerBound, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(longBounds.upperBound, 1, accuracy: 0.0001)
     }
 
-    func testNormalizedGraphPreservesSilenceGaps() {
+    func testNormalizedGraphPreservesSilenceGaps() throws {
         let cue = SpeechSpan(startMs: 100, endMs: 200, mouth: "ah", phoneme: "AA", word: "gap")
-        let bounds = PhonemeTimeline.normalizedBounds(for: cue, timelineStartMs: 0, timelineEndMs: 400)
-        XCTAssertEqual(bounds?.lowerBound, 0.25, accuracy: 0.0001)
-        XCTAssertEqual(bounds?.upperBound, 0.5, accuracy: 0.0001)
+        let bounds = try XCTUnwrap(PhonemeTimeline.normalizedBounds(for: cue, timelineStartMs: 0, timelineEndMs: 400))
+        XCTAssertEqual(bounds.lowerBound, 0.25, accuracy: 0.0001)
+        XCTAssertEqual(bounds.upperBound, 0.5, accuracy: 0.0001)
     }
 
     func testNormalizedGraphRejectsInvalidTimelineAndOutOfRangeCue() {
