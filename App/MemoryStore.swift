@@ -17,15 +17,18 @@ public struct LocalMemoryEntry: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// The local memory ledger is separate from chat history. It stores only entries
-/// the user explicitly adds or saves from a reply.
+/// Separate, device-local ledger. Entries are created only after an explicit save.
+/// There is no automatic expiry: entries remain until the user deletes them, disables
+/// memory (which purges all entries), or clears local app data.
 @MainActor
 public final class MemoryStore: ObservableObject {
     @Published public private(set) var entries: [LocalMemoryEntry] = []
     private let key = "chyren.local-memory.v1"
+    private let fileStore: ProtectedLocalStore
 
-    public init() {
-        if let data = UserDefaults.standard.data(forKey: key),
+    public init(fileStore: ProtectedLocalStore = .shared) {
+        self.fileStore = fileStore
+        if let data = fileStore.loadData(forKey: key),
            let decoded = try? JSONDecoder().decode([LocalMemoryEntry].self, from: data) {
             entries = decoded.sorted { $0.createdAt > $1.createdAt }
         }
@@ -61,11 +64,11 @@ public final class MemoryStore: ObservableObject {
 
     public func deleteAll() {
         entries.removeAll()
-        UserDefaults.standard.removeObject(forKey: key)
+        fileStore.removeData(forKey: key)
     }
 
     private func persist() {
         guard let data = try? JSONEncoder().encode(entries) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+        try? fileStore.saveData(data, forKey: key)
     }
 }
