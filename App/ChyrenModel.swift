@@ -193,6 +193,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !isBusy, !isRecording else { return }
         let conversationID = activeConversationID
+        lastAssistantText = ""
         if !gatewayConnected {
             conversations.append(role: "user", text: clean, to: conversationID)
             _ = outboxStore.enqueue(text: clean, conversationID: conversationID)
@@ -246,6 +247,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         state = .thinking
         errorMessage = nil
         lastUserText = text
+        lastAssistantText = ""
         conversations.append(role: "user", text: text, to: conversationID)
         captionText = "Thinking…"
         do {
@@ -291,7 +293,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 conversations.append(role: "assistant", text: answer, to: item.conversationID)
                 outboxStore.remove(id: item.id)
                 syncOutboxCount()
-                lastAssistantText = answer
+                if conversations.activeConversationID == item.conversationID {
+                    lastAssistantText = answer
+                }
                 captionText = "A queued message was delivered."
             } catch {
                 if isRetryableGatewayFailure(error) {
@@ -572,13 +576,15 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     func deleteChatHistory() {
         interrupt()
         conversations.deleteAll()
+        outboxStore.clear()
+        syncOutboxCount()
         lastUserText = ""
         lastAssistantText = ""
-        captionText = "Local chat history has been cleared from this device."
+        captionText = "Local chat history and unsent messages have been cleared from this device."
     }
 
     func exportDataURL() -> URL? {
-        try? conversations.exportURL(memoryEntries: memoryStore.entries)
+        try? conversations.exportURL(memoryEntries: memoryStore.entries, pendingOutbox: outboxStore.pending)
     }
 
     var microphonePermissionLabel: String {
