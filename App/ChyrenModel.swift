@@ -3,7 +3,7 @@ import AVFoundation
 import Combine
 
 enum AppSheet: String, Identifiable, Equatable {
-    case menu, chatHome, memory, ledgerEntry, crew, portal, privacy, settings, typed
+    case menu, chatHome, memory, ledgerEntry, crew, portal, privacy, settings, typed, outbox
     var id: String { rawValue }
 }
 
@@ -30,10 +30,13 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var microphonePermission: AVAudioSession.RecordPermission = .undetermined
     @Published var memoryStore = MemoryStore()
     @Published var memoryEnabled: Bool = UserDefaults.standard.object(forKey: "chyren.memory.enabled") as? Bool ?? false
+    @Published var pendingOutboxCount = 0
 
     let gateway = GatewayClient()
     let conversations = ConversationStore()
+    let outboxStore = OutboxStore()
 
+    private var isDrainingOutbox = false
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
     private var player: AVAudioPlayer?
@@ -69,6 +72,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         state = .paused
         microphonePermission = AVAudioSession.sharedInstance().recordPermission
         super.init()
+        pendingOutboxCount = outboxStore.pending.count
         if !gateway.isPaired { state = .offline }
     }
 
@@ -80,6 +84,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             gatewayConnected = true
             gatewayLabel = identity.label
             if state == .offline { state = .paused }
+            if !isBusy && !isRecording { await retryOutbox() }
         } catch {
             gatewayConnected = false
             gatewayLabel = gateway.isPaired ? "Gateway unreachable" : "Not paired"
@@ -187,12 +192,25 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     func sendText(_ text: String) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, !isBusy, !isRecording else { return }
+        let conversationID = activeConversationID
+        if !gatewayConnected {
+            conversations.append(role: "user", text: clean, to: conversationID)
+            _ = outboxStore.enqueue(text: clean, conversationID: conversationID)
+            syncOutboxCount()
+            lastUserText = clean
+            errorMessage = nil
+            state = .offline
+            captionText = pendingOutboxCount == 1
+                ? "Saved locally. This message will send when the gateway reconnects."
+                : "\(pendingOutboxCount) messages are waiting in the local outbox."
+            return
+        }
         turnTask?.cancel()
         speechSynthesisTask?.cancel()
         let operationID = UUID()
         activeOperationID = operationID
         activeSpeechOperationID = nil
-        turnTask = Task { await processText(clean, operationID: operationID) }
+        turnTask = Task { await processText(clean, operationID: operationID, conversationID: conversationID) }
     }
 
     private func processVoiceRecording(at url: URL, operationID: UUID) async {
@@ -223,30 +241,95 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
     }
 
-    private func processText(_ text: String, operationID: UUID) async {
+    private func processText(_ text: String, operationID: UUID, conversationID: String) async {
         guard activeOperationID == operationID else { return }
         state = .thinking
         errorMessage = nil
         lastUserText = text
-        conversations.append(role: "user", text: text, to: activeConversationID)
+        conversations.append(role: "user", text: text, to: conversationID)
         captionText = "Thinking…"
         do {
-            let reply = try await gateway.chat(text, threadId: activeConversationID)
+            let reply = try await gateway.chat(text, threadId: conversationID)
             try Task.checkCancellation()
             guard activeOperationID == operationID else { return }
             let answer = reply.spokenText
+            guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
             lastAssistantText = answer
-            conversations.append(role: "assistant", text: answer, to: activeConversationID)
+            conversations.append(role: "assistant", text: answer, to: conversationID)
             await speak(answer, operationID: operationID)
         } catch is CancellationError {
             guard activeOperationID == operationID else { return }
             state = .paused
         } catch {
             guard activeOperationID == operationID else { return }
-            errorMessage = error.localizedDescription
-            state = .offline
-            captionText = "The gateway could not complete that turn."
+            if isRetryableGatewayFailure(error) {
+                _ = outboxStore.enqueue(text: text, conversationID: conversationID)
+                syncOutboxCount()
+                gatewayConnected = false
+                gatewayLabel = "Gateway unreachable"
+                errorMessage = nil
+                state = .offline
+                captionText = "Connection lost. Your message is saved locally and will send when the gateway reconnects."
+            } else {
+                errorMessage = error.localizedDescription
+                state = .offline
+                captionText = "The gateway could not complete that turn."
+            }
         }
+    }
+
+    func retryOutbox() async {
+        guard gatewayConnected, !isDrainingOutbox, !outboxStore.pending.isEmpty else { return }
+        isDrainingOutbox = true
+        defer { isDrainingOutbox = false }
+
+        for item in outboxStore.pending {
+            do {
+                let reply = try await gateway.chat(item.text, threadId: item.conversationID)
+                let answer = reply.spokenText
+                guard !answer.isEmpty else { throw GatewayClientError.emptyAnswer }
+                conversations.append(role: "assistant", text: answer, to: item.conversationID)
+                outboxStore.remove(id: item.id)
+                syncOutboxCount()
+                lastAssistantText = answer
+                captionText = "A queued message was delivered."
+            } catch {
+                if isRetryableGatewayFailure(error) {
+                    gatewayConnected = false
+                    gatewayLabel = "Gateway unreachable"
+                    errorMessage = nil
+                    state = .offline
+                    captionText = "The gateway is still unavailable. Your queued messages remain on this device."
+                } else {
+                    errorMessage = error.localizedDescription
+                    state = .offline
+                    captionText = "A queued message could not be delivered. Review it in the outbox."
+                }
+                break
+            }
+        }
+        if outboxStore.pending.isEmpty && gatewayConnected {
+            captionText = "All queued messages have been delivered."
+            if state == .offline { state = .paused }
+        }
+    }
+
+    func removeOutboxMessage(id: String) {
+        outboxStore.remove(id: id)
+        syncOutboxCount()
+    }
+
+    private func syncOutboxCount() {
+        pendingOutboxCount = outboxStore.pending.count
+    }
+
+    private func isRetryableGatewayFailure(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        if let gatewayError = error as? GatewayClientError,
+           case .http(let status, _) = gatewayError {
+            return status == 408 || status == 425 || status == 429 || status >= 500
+        }
+        return false
     }
 
     private func speak(_ text: String, operationID: UUID) async {
