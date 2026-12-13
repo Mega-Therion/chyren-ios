@@ -484,35 +484,278 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         return false
     }
 
-    private func speak(_ text: String, operationID: UUID) async {
-        guard !Task.isCancelled, activeOperationID == operationID else { return }
+    private func transitionVoice(to next: VoiceTurnPhase) {
+        guard voiceStateMachine.transition(to: next) else {
+            voiceLogger.error("illegal voice transition from=\(self.voiceStateMachine.phase.rawValue, privacy: .public) to=\(next.rawValue, privacy: .public)")
+            _ = voiceStateMachine.transition(to: .error)
+        }
+        voiceTurnPhase = voiceStateMachine.phase
+    }
+
+    private func beginVoiceMetrics() {
+        latencyLedger.begin(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func markLatency(_ stage: VoiceLatencyStage, turnID: UInt64) {
+        guard operationGate.accepts(turnID), latencyLedger.elapsedMs(for: stage) == nil,
+              let elapsed = latencyLedger.mark(stage, at: ProcessInfo.processInfo.systemUptime) else { return }
+        voiceLogger.info("turn=\(turnID, privacy: .public) stage=\(stage.rawValue, privacy: .public) elapsed_ms=\(Int(elapsed), privacy: .public) target_ms=\(Int(stage.targetMs), privacy: .public) over_target=\(elapsed > stage.targetMs, privacy: .public)")
+    }
+
+    private func withStageTimeout<T>(
+        seconds: TimeInterval,
+        stage: String,
+        operation: @escaping @MainActor () async throws -> T
+    ) async throws -> T {
+        var timedOut = false
+        let work = Task { @MainActor in try await operation() }
+        let timer = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            timedOut = true
+            work.cancel()
+        }
+        do {
+            let result = try await work.value
+            timer.cancel()
+            return result
+        } catch {
+            timer.cancel()
+            if timedOut { throw GatewayClientError.stageTimeout(stage) }
+            throw error
+        }
+    }
+
+    private func installAudioSessionObservers() {
+        let center = NotificationCenter.default
+        audioObservers.append(center.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: .main
+        ) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+            Task { @MainActor in self?.interrupt() }
+        })
+        audioObservers.append(center.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: AVAudioSession.sharedInstance(), queue: .main
+        ) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt else { return }
+            let reason = AVAudioSession.RouteChangeReason(rawValue: raw)
+            if reason == .oldDeviceUnavailable || reason == .noSuitableRouteForCategory {
+                Task { @MainActor in self?.interrupt() }
+            }
+        })
+    }
+
+    private func stopVideoObservers() {
+        if let observer = videoItemObserver {
+            NotificationCenter.default.removeObserver(observer)
+            videoItemObserver = nil
+        }
+        if let observer = videoTimeObserver, let player = speechVideoPlayer {
+            player.removeTimeObserver(observer)
+        }
+        videoTimeObserver = nil
+    }
+
+    private func removeQueuedVideoFiles() {
+        for url in videoItemFiles.values { try? FileManager.default.removeItem(at: url) }
+        videoItemFiles.removeAll()
+    }
+
+    private func installVideoEndObserver(for turnID: UInt64) {
+        guard videoItemObserver == nil else { return }
+        videoItemObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let item = note.object as? AVPlayerItem else { return }
+            Task { @MainActor in self?.handleVideoItemEnded(item, turnID: turnID) }
+        }
+    }
+
+    private func installVideoClock(for queue: AVQueuePlayer, turnID: UInt64) {
+        guard videoTimeObserver == nil else { return }
+        videoTimeObserver = queue.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.025, preferredTimescale: 600), queue: .main
+        ) { [weak self] time in
+            guard let self, self.operationGate.accepts(turnID), time.seconds.isFinite else { return }
+            let absoluteMs = self.videoPlaybackOffsetMs + time.seconds * 1_000
+            self.activeSpanIndex = PhonemeTimeline.activeIndex(in: self.spans, at: absoluteMs)
+            if queue.timeControlStatus == .playing { self.markLatency(.audibleStart, turnID: turnID) }
+        }
+    }
+
+    private func enqueueSpeechVideo(_ clip: SpeechVideoClip, turnID: UInt64) throws {
+        guard operationGate.accepts(turnID), clip.engine == "kokoro", clip.voice == "af_heart",
+              clip.videoMimeType.lowercased() == "video/mp4",
+              let data = Data(base64Encoded: clip.videoBase64), !data.isEmpty else {
+            throw GatewayClientError.unverifiedSpeechVoice
+        }
+        let cues = try PhonemeTimeline.validate(clip.spans ?? [], durationMs: clip.durationMs)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-speech-\(UUID().uuidString).mp4")
+        try data.write(to: url, options: .atomic)
+        let item = AVPlayerItem(url: url)
+        let queue = speechVideoPlayer ?? AVQueuePlayer()
+        queue.actionAtItemEnd = .advance
+        queue.insert(item, after: nil)
+        videoItemFiles[ObjectIdentifier(item)] = url
+        spans.append(contentsOf: cues.map { $0.offset(by: videoPlaybackOffsetMs) })
+        videoPlaybackOffsetMs += clip.durationMs
+        speechVideoPlayer = queue
+        forcePortraitFallback = false
+        installVideoEndObserver(for: turnID)
+        installVideoClock(for: queue, turnID: turnID)
+        queue.play()
+        state = .speaking
+        transitionVoice(to: .speaking)
+        markLatency(.firstAudioChunk, turnID: turnID)
+        markLatency(.audibleStart, turnID: turnID)
+    }
+
+    private func handleVideoItemEnded(_ item: AVPlayerItem, turnID: UInt64) {
+        if let url = videoItemFiles.removeValue(forKey: ObjectIdentifier(item)) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        guard operationGate.accepts(turnID), let queue = speechVideoPlayer,
+              queue.currentItem == nil, queue.items().isEmpty else { return }
+        if let fallback = pendingAudioFallbackChunks {
+            pendingAudioFallbackChunks = nil
+            stopVideoObservers()
+            queue.pause()
+            speechVideoPlayer = nil
+            forcePortraitFallback = true
+            spans = []
+            activeSpanIndex = nil
+            speechQueue = []
+            currentSpeechSegment = 0
+            playbackOffsetMs = 0
+            speechSynthesisFinished = false
+            state = .thinking
+            transitionVoice(to: .thinking)
+            speechSynthesisTask = Task { await self.synthesizeRemaining(fallback, operationID: turnID) }
+        } else if videoSynthesisFinished {
+            finishSpeech(expectedOperationID: turnID)
+        } else {
+            state = .thinking
+            transitionVoice(to: .thinking)
+        }
+    }
+
+    private func synthesizeRemainingVideos(_ chunks: [String], operationID: UInt64) async {
+        guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+        for (index, chunk) in chunks.enumerated() {
+            do {
+                try Task.checkCancellation()
+                let clip = try await withStageTimeout(seconds: 25, stage: "lip-sync video render") {
+                    try await self.gateway.speakVideo(chunk, voice: "af_heart")
+                }
+                try Task.checkCancellation()
+                guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+                try enqueueSpeechVideo(clip, turnID: operationID)
+                let spoken = clip.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !spoken.isEmpty { captionText += " " + spoken }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+                voiceLogger.error("turn=\(operationID, privacy: .public) stage=video_prefetch_failed; audio_fallback=true")
+                pendingAudioFallbackChunks = Array(chunks.dropFirst(index))
+                videoSynthesisFinished = true
+                if speechVideoPlayer?.currentItem == nil && speechVideoPlayer?.items().isEmpty != false {
+                    if let queue = speechVideoPlayer {
+                        stopVideoObservers()
+                        queue.pause()
+                        speechVideoPlayer = nil
+                    }
+                    forcePortraitFallback = true
+                    speechSynthesisTask = Task { await self.synthesizeRemaining(pendingAudioFallbackChunks ?? [], operationID: operationID) }
+                    pendingAudioFallbackChunks = nil
+                }
+                return
+            }
+        }
+        videoSynthesisFinished = true
+        if speechVideoPlayer?.currentItem == nil && speechVideoPlayer?.items().isEmpty != false {
+            finishSpeech(expectedOperationID: operationID)
+        }
+    }
+
+    private func speak(_ text: String, operationID: UInt64) async {
+        guard !Task.isCancelled, operationGate.accepts(operationID) else { return }
         speechSynthesisTask?.cancel()
+        videoSynthesisTask?.cancel()
         speechSynthesisTask = nil
+        videoSynthesisTask = nil
         activeSpeechOperationID = operationID
         state = .thinking
+        transitionVoice(to: .thinking)
         captionText = "Preparing Chyren's voice…"
         spans = []
         activeSpanIndex = nil
         speechQueue = []
         currentSpeechSegment = 0
         playbackOffsetMs = 0
+        videoPlaybackOffsetMs = 0
         speechSynthesisFinished = false
+        videoSynthesisFinished = false
+        pendingAudioFallbackChunks = nil
+        forcePortraitFallback = false
+
+        let videoChunks = SpeechTextChunker.split(text, maximumUTF16: 100, firstChunkMaximumUTF16: 32)
+        guard let firstVideoChunk = videoChunks.first else {
+            errorMessage = GatewayClientError.emptyAnswer.localizedDescription
+            transitionVoice(to: .error)
+            return
+        }
+
+        do {
+            let firstVideo = try await withStageTimeout(seconds: 5, stage: "first lip-sync video") {
+                try await self.gateway.speakVideo(firstVideoChunk, voice: "af_heart")
+            }
+            try Task.checkCancellation()
+            guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+            try enqueueSpeechVideo(firstVideo, turnID: operationID)
+            captionText = firstVideo.text.isEmpty ? firstVideoChunk : firstVideo.text
+            videoSynthesisFinished = videoChunks.count == 1
+            if videoChunks.count > 1 {
+                videoSynthesisTask = Task { await self.synthesizeRemainingVideos(Array(videoChunks.dropFirst()), operationID: operationID) }
+            }
+            return
+        } catch is CancellationError {
+            guard operationGate.accepts(operationID) else { return }
+            finishSpeech(expectedOperationID: operationID)
+            return
+        } catch {
+            guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+            forcePortraitFallback = true
+            voiceLogger.error("turn=\(operationID, privacy: .public) stage=video_first_chunk_failed; audio_only_fallback=true")
+            captionText = "Lip-sync video unavailable or too slow. Using Kokoro audio with a still canonical portrait."
+        }
 
         do {
             let chunks = SpeechTextChunker.split(text)
             guard let firstChunk = chunks.first else { throw GatewayClientError.emptyAnswer }
-            let firstClip = try await gateway.speak(firstChunk)
-            try Task.checkCancellation()
-            guard activeOperationID == operationID else { return }
-            guard let firstAudio = Data(base64Encoded: firstClip.audioBase64) else {
-                throw GatewayClientError.invalidAudio
+            let firstClip = try await withStageTimeout(seconds: 12, stage: "first speech audio") {
+                try await self.gateway.speak(firstChunk)
             }
-            speechQueue.append(SpeechAudioSegment(
-                data: firstAudio,
-                spans: PhonemeTimeline.validated(firstClip.spans),
-                durationMs: firstClip.durationMs
-            ))
-            captionText = firstClip.text.isEmpty ? firstChunk : firstClip.text
+            try Task.checkCancellation()
+            guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
+            guard let firstAudio = Data(base64Encoded: firstClip.audioBase64) else { throw GatewayClientError.invalidAudio }
+
+            let validCues: [SpeechSpan]
+            do {
+                validCues = try PhonemeTimeline.validate(firstClip.spans, durationMs: firstClip.durationMs)
+            } catch {
+                validCues = []
+                forcePortraitFallback = true
+                voiceLogger.error("turn=\(operationID, privacy: .public) stage=cue_graph_invalid; portrait_fallback=true")
+            }
+            speechQueue.append(SpeechAudioSegment(data: firstAudio, spans: validCues, durationMs: firstClip.durationMs))
+            if firstClip.voice != "af_heart" {
+                captionText = "Gateway audio received; voice identity is not attested. Avatar remains still."
+            } else {
+                captionText = firstClip.text.isEmpty ? firstChunk : firstClip.text
+            }
+            markLatency(.firstAudioChunk, turnID: operationID)
             speechSynthesisFinished = chunks.count == 1
             let audioSession = AVAudioSession.sharedInstance()
             try audioSession.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
@@ -524,32 +767,32 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 speechSynthesisTask = Task { await self.synthesizeRemaining(Array(chunks.dropFirst()), operationID: operationID) }
             }
         } catch is CancellationError {
-            guard activeOperationID == operationID else { return }
+            guard operationGate.accepts(operationID) else { return }
             finishSpeech(expectedOperationID: operationID)
         } catch {
-            guard activeOperationID == operationID else { return }
+            guard operationGate.accepts(operationID) else { return }
             errorMessage = error.localizedDescription
             finishSpeech(expectedOperationID: operationID)
+            transitionVoice(to: .error)
             state = .offline
         }
     }
 
-    private func synthesizeRemaining(_ chunks: [String], operationID: UUID) async {
-        guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
+    private func synthesizeRemaining(_ chunks: [String], operationID: UInt64) async {
+        guard operationGate.accepts(operationID), activeSpeechOperationID == operationID else { return }
         do {
             for chunk in chunks {
                 try Task.checkCancellation()
-                let clip = try await gateway.speak(chunk)
+                let clip = try await withStageTimeout(seconds: 15, stage: "speech synthesis") {
+                    try await self.gateway.speak(chunk)
+                }
                 try Task.checkCancellation()
                 guard activeOperationID == operationID, activeSpeechOperationID == operationID else { return }
                 guard let audio = Data(base64Encoded: clip.audioBase64) else {
                     throw GatewayClientError.invalidAudio
                 }
-                speechQueue.append(SpeechAudioSegment(
-                    data: audio,
-                    spans: PhonemeTimeline.validated(clip.spans),
-                    durationMs: clip.durationMs
-                ))
+                let cues = (try? PhonemeTimeline.validate(clip.spans, durationMs: clip.durationMs)) ?? []
+                speechQueue.append(SpeechAudioSegment(data: audio, spans: cues, durationMs: clip.durationMs))
                 let spoken = clip.text.isEmpty ? chunk : clip.text
                 if !spoken.isEmpty {
                     captionText = captionText.isEmpty ? spoken : captionText + " " + spoken
@@ -615,12 +858,24 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
     }
 
-    private func finishSpeech(expectedOperationID: UUID? = nil) {
-        if let expectedOperationID, activeOperationID != expectedOperationID { return }
+    private func finishSpeech(expectedOperationID: UInt64? = nil) {
+        if let expectedOperationID, !operationGate.accepts(expectedOperationID) { return }
         playbackTimer?.invalidate()
         playbackTimer = nil
         player?.stop()
         player = nil
+        if let queue = speechVideoPlayer {
+            stopVideoObservers()
+            queue.pause()
+            queue.removeAllItems()
+        }
+        speechVideoPlayer = nil
+        removeQueuedVideoFiles()
+        videoSynthesisTask?.cancel()
+        videoSynthesisTask = nil
+        videoSynthesisFinished = false
+        pendingAudioFallbackChunks = nil
+        videoPlaybackOffsetMs = 0
         speechQueue = []
         currentSpeechSegment = 0
         playbackOffsetMs = 0
@@ -630,12 +885,16 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         activeSpanIndex = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         state = gatewayConnected ? .paused : .offline
+        transitionVoice(to: .idle)
     }
 
     func interrupt() {
         pushToTalkHeld = false
-        activeOperationID = UUID()
+        operationGate.invalidate()
         activeSpeechOperationID = nil
+        transitionVoice(to: .interrupted)
+        videoSynthesisTask?.cancel()
+        videoSynthesisTask = nil
         speechSynthesisTask?.cancel()
         speechSynthesisTask = nil
         turnTask?.cancel()
@@ -651,6 +910,17 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
         player?.stop()
         player = nil
+        if let queue = speechVideoPlayer {
+            stopVideoObservers()
+            queue.pause()
+            queue.removeAllItems()
+        }
+        speechVideoPlayer = nil
+        removeQueuedVideoFiles()
+        videoSynthesisFinished = false
+        pendingAudioFallbackChunks = nil
+        videoPlaybackOffsetMs = 0
+        forcePortraitFallback = true
         playbackTimer?.invalidate()
         playbackTimer = nil
         speechQueue = []
