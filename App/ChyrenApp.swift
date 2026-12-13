@@ -11,8 +11,9 @@ struct ChyrenApp: App {
                 if hasSeenDisclosure {
                     AvatarView()
                 } else {
-                    AIDisclosureView {
+                    MeetChyrenView(model: model) {
                         hasSeenDisclosure = true
+                        model.activeSheet = .privacy
                     }
                 }
             }
@@ -22,48 +23,71 @@ struct ChyrenApp: App {
     }
 }
 
-private struct AIDisclosureView: View {
+private struct MeetChyrenView: View {
+    @ObservedObject var model: ChyrenModel
     let onContinue: () -> Void
+    @State private var showPrivacy = false
 
     var body: some View {
         ZStack {
             ChyrenTheme.void.ignoresSafeArea()
-            VStack(spacing: 22) {
-                Spacer()
-                Image("ChyrenMark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 104, height: 104)
-                    .accessibilityHidden(true)
-                Text("CHYREN")
-                    .font(.custom("Archivo", size: 30, relativeTo: .largeTitle))
-                    .tracking(5)
-                    .foregroundStyle(ChyrenTheme.gold)
-                Text("A private AI-powered companion.")
-                    .font(.custom("Geist", size: 18, relativeTo: .title3))
-                    .foregroundStyle(ChyrenTheme.ink)
-                Text("Chyren generates responses using AI models. Responses can be wrong; verify important information. Voice is sent to the Chyren gateway you pair with for transcription and response. This device keeps a local conversation cache that you can export or delete.")
-                    .font(.custom("Geist", size: 15, relativeTo: .body))
+            ScrollView {
+                VStack(spacing: 20) {
+                    Image("ChyrenMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 104, height: 104)
+                        .accessibilityHidden(true)
+                        .padding(.top, 42)
+                    Eyebrow(text: "VOICE-FIRST COMPANION", color: ChyrenTheme.gold)
+                    Text("Meet Chyren")
+                        .font(.custom("Archivo", size: 32, relativeTo: .largeTitle))
+                        .foregroundStyle(ChyrenTheme.ink)
+                    Text("A direct, private interface to your paired Chyren gateway.")
+                        .font(.custom("Geist", size: 18, relativeTo: .title3))
+                        .foregroundStyle(ChyrenTheme.ink)
+                        .multilineTextAlignment(.center)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("No separate Chyren account. Pair with a gateway you control.", systemImage: "link")
+                        Label("No subscription or in-app purchase in this client. Your gateway or model provider may have its own costs.", systemImage: "checkmark.circle")
+                        Label("Local memory is off by default. Only notes you explicitly save enter its ledger.", systemImage: "bookmark")
+                    }
+                    .font(.custom("Geist", size: 14, relativeTo: .body))
                     .foregroundStyle(ChyrenTheme.muted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(action: onContinue) {
-                    Text("Continue")
-                        .font(.custom("Geist", size: 15, relativeTo: .body).weight(.semibold))
-                        .foregroundStyle(ChyrenTheme.void)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(ChyrenTheme.gold, in: Capsule())
-                }
-                if let privacyURL = URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md") {
-                    Link("Read privacy details", destination: privacyURL)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .background(ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(ChyrenTheme.line, lineWidth: 1))
+
+                    Text("Chyren generates responses using AI models. Responses can be wrong; verify important information. Voice recordings and chat messages are sent to the gateway you pair with for processing. The gateway maintains its own conversation ledger; this device keeps a separate local chat history.")
+                        .font(.custom("Geist", size: 14, relativeTo: .body))
+                        .foregroundStyle(ChyrenTheme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Button(action: onContinue) {
+                        Text("Begin")
+                            .font(.custom("Geist", size: 15, relativeTo: .body).weight(.semibold))
+                            .foregroundStyle(ChyrenTheme.void)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
+                            .background(ChyrenTheme.gold, in: Capsule())
+                    }
+                    Button("How privacy works") { showPrivacy = true }
                         .font(.custom("Geist", size: 13, relativeTo: .footnote))
                         .foregroundStyle(ChyrenTheme.cyan)
+                    Link("Read the full privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")!)
+                        .font(.custom("Geist", size: 12, relativeTo: .footnote))
+                        .foregroundStyle(ChyrenTheme.muted)
+                    Spacer(minLength: 24)
                 }
-                Spacer()
+                .padding(.horizontal, 28)
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
-            .padding(28)
-            .frame(maxWidth: 480)
+        }
+        .sheet(isPresented: $showPrivacy) {
+            PrivacyPermissionsSheet(model: model)
         }
     }
 }
