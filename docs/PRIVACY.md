@@ -8,7 +8,8 @@ Last reviewed: 2026-12-13.
 2. The app records a temporary M4A file and sends it to the paired gateway's `POST /speech/transcribe` endpoint for its configured Whisper service. The temporary file is deleted after the transcription attempt.
 3. The resulting transcript is sent to the paired gateway's `POST /api/chat` endpoint. The gateway maintains its own conversation ledger.
 4. The assistant response is sent to `POST /speech/speak` for the gateway's configured Kokoro `af_heart` voice. Returned audio is played locally; timing spans drive the on-screen phoneme timeline.
-5. A separate device-local transcript cache is stored in UserDefaults and can be exported or deleted in the app.
+5. A separate device-local chat history is stored in UserDefaults. The app also provides a distinct local memory ledger that is disabled by default; only notes the user explicitly adds or assistant replies the user explicitly saves enter that ledger. Saved memory is not sent to the gateway by this client.
+6. A JSON export includes both local chat history and saved memory entries. The user can delete saved memory and chat history separately. Neither local deletion action deletes the gateway's separate server-side ledger.
 
 ## Credentials and transport
 
