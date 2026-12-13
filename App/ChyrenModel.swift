@@ -44,7 +44,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
     private var turnTask: Task<Void, Never>?
     private var pushToTalkHeld = false
 
-    var activeConversationID: String { conversations.activeConversationID }
+    var activeConversationID: String { conversations.ensureActiveConversationID() }
     var activeSpan: SpeechSpan? {
         guard let index = activeSpanIndex, spans.indices.contains(index) else { return nil }
         return spans[index]
@@ -398,6 +398,24 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         lastUserText = ""
         lastAssistantText = ""
         captionText = "A new private conversation is ready."
+    }
+
+    func selectConversation(_ id: String) {
+        interrupt()
+        conversations.select(id)
+        guard let conversation = conversations.conversations.first(where: { $0.id == id }) else { return }
+        lastUserText = conversation.messages.last(where: { $0.role == "user" })?.text ?? ""
+        lastAssistantText = conversation.messages.last(where: { $0.role == "assistant" })?.text ?? ""
+        captionText = lastAssistantText.isEmpty ? lastUserText : lastAssistantText
+        if captionText.isEmpty { captionText = "This conversation is ready." }
+    }
+
+    func deleteLocalMemory() {
+        interrupt()
+        conversations.deleteAll()
+        lastUserText = ""
+        lastAssistantText = ""
+        captionText = "Local memory has been cleared from this device."
     }
 
     private func requestMicrophonePermission() async -> Bool {
