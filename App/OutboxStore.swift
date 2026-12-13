@@ -5,12 +5,14 @@ public struct OutboxMessage: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let text: String
     public let conversationID: String
+    public let gatewayBaseURL: String?
     public let createdAt: Date
 
-    public init(id: String = UUID().uuidString, text: String, conversationID: String, createdAt: Date = Date()) {
+    public init(id: String = UUID().uuidString, text: String, conversationID: String, gatewayBaseURL: String?, createdAt: Date = Date()) {
         self.id = id
         self.text = text
         self.conversationID = conversationID
+        self.gatewayBaseURL = gatewayBaseURL
         self.createdAt = createdAt
     }
 }
@@ -29,10 +31,10 @@ public final class OutboxStore: ObservableObject {
     }
 
     @discardableResult
-    public func enqueue(text: String, conversationID: String) -> OutboxMessage? {
+    public func enqueue(text: String, conversationID: String, gatewayBaseURL: String) -> OutboxMessage? {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return nil }
-        let item = OutboxMessage(text: String(clean.prefix(20_000)), conversationID: conversationID)
+        let item = OutboxMessage(text: String(clean.prefix(20_000)), conversationID: conversationID, gatewayBaseURL: gatewayBaseURL)
         pending.append(item)
         persist()
         return item
