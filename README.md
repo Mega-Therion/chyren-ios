@@ -37,7 +37,7 @@ The default gateway URL is `https://mega.tail66dca4.ts.net`. Change it in Settin
 - Kokoro speech is requested from `POST /speech/speak`. Short-first chunks let playback begin while later chunks are synthesized.
 - Server-supplied word/phoneme spans are aligned to the actual `AVAudioPlayer` playback clock. The graph is a timing visualization; the bundled video is a looped canonical portrait, not a per-phoneme face-rig.
 
-See [Architecture](docs/ARCHITECTURE.md), [Voice timing](docs/VOICE_TIMING_INTEGRATION.md), [Privacy](docs/PRIVACY.md), and [App Store readiness](docs/APP_STORE.md).
+See [Architecture](docs/ARCHITECTURE.md), [Voice timing](docs/VOICE_TIMING.md), [Privacy](docs/PRIVACY.md), and [App Store readiness](docs/APP_STORE.md).
 
 ## Privacy boundaries
 
