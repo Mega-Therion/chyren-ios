@@ -123,7 +123,7 @@ struct AvatarView: View {
             case .portal:
                 PortalSheet(
                     model: model,
-                    onOpenChat: { model.activeSheet = .typed },
+                    onOpenChat: { model.activeSheet = .chatHome },
                     onOpenMemory: { model.activeSheet = .memory },
                     onOpenCrew: { model.activeSheet = .crew }
                 )
