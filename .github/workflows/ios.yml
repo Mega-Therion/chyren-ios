@@ -1,0 +1,37 @@
+name: Chyren iOS CI
+
+on:
+  push:
+    branches:
+      - main
+      - "safa/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Portable core tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Swift package tests
+        run: swift test
+
+  ios-build:
+    name: iOS simulator build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build Chyren for iOS Simulator
+        run: |
+          xcodebuild \
+            -project Chyren.xcodeproj \
+            -scheme Chyren \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/ChyrenDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
