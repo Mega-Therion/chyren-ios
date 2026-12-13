@@ -105,6 +105,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         do {
             try await gateway.pair(code: code)
             await refreshConnection()
+            startOutboxReconnectMonitor()
             if gatewayConnected {
                 errorMessage = nil
                 state = .paused
@@ -119,6 +120,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         interrupt()
         gateway.forgetDevice()
         gatewayConnected = false
+        outboxReconnectTask?.cancel()
+        outboxReconnectTask = nil
         gatewayLabel = "Not paired"
         state = .offline
     }
@@ -339,7 +342,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func startOutboxReconnectMonitor() {
-        guard outboxReconnectTask == nil, pendingOutboxCount > 0, !gatewayConnected else { return }
+        guard outboxReconnectTask == nil, pendingOutboxCount > 0, !gatewayConnected, gateway.isPaired else { return }
         outboxReconnectTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
