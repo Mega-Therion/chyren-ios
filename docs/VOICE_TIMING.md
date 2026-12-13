@@ -15,7 +15,7 @@ These are useful integration receipts, not a target-iPhone timing benchmark.
 
 ## Backend timing semantics
 
-The speech service returns `durationMs` and phoneme spans in milliseconds on the returned audio buffer's clock. Its `Voice.synth_marked` path uses Kokoro's timed output when available; otherwise it falls back to relative phoneme weights scaled across the generated buffer. The HTTP service rounds the returned millisecond values to one decimal place.
+The speech service returns `durationMs` and phoneme spans in milliseconds on the returned audio buffer's clock ([speech server](https://github.com/Mega-Therion/Chyren/blob/main/engine/Codebase/services/kinetic-voice/kinetic/speech_server.py)). Its `Voice.synth_marked` path uses Kokoro's timed output when available; otherwise it falls back to relative phoneme weights scaled across the generated buffer ([voice model](https://github.com/Mega-Therion/Chyren/blob/main/engine/Codebase/services/kinetic-voice/kinetic/models.py), [viseme scheduler](https://github.com/Mega-Therion/Chyren/blob/main/engine/Codebase/services/kinetic-voice/kinetic/viseme.py)). The HTTP service rounds the returned millisecond values to one decimal place.
 
 Consequently, a span is a time-coded speech/viseme cue. It is not automatically ground-truth phoneme alignment. The exact requested benchmark receipt would be needed to establish the benchmark verdict and accuracy bounds.
 
