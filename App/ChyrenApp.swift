@@ -5,6 +5,10 @@ import LocalAuthentication
 struct ChyrenApp: App {
     @StateObject private var model = ChyrenModel()
     @AppStorage("chyren.ai-disclosure-seen.v1") private var hasSeenDisclosure = false
+    @AppStorage("chyren.biometric-lock.enabled") private var biometricLockEnabled = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isUnlocked = false
+    @State private var lockError: String?
 
     var body: some Scene {
         WindowGroup {
