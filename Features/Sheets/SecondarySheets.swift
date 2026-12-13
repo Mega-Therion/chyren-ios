@@ -6,6 +6,7 @@ struct MemorySheet: View {
     @ObservedObject var memoryStore: MemoryStore
     @ObservedObject var conversations: ConversationStore
     @ObservedObject var outboxStore: OutboxStore
+    @ObservedObject var safetyStore: LocalSafetyStore
     let memoryEnabled: Bool
     let onAddMemory: () -> Void
     let onOpenEntry: (LocalMemoryEntry) -> Void
@@ -13,6 +14,7 @@ struct MemorySheet: View {
     let onOpenPrivacy: () -> Void
     let onDeleteAll: () -> Void
     @State private var exportURL: URL?
+    @State private var textExportURL: URL?
     @State private var showDeleteAll = false
 
     var body: some View {
@@ -35,14 +37,36 @@ struct MemorySheet: View {
                         Label("Open chat", systemImage: "text.bubble")
                     }
                     Button {
-                        do { exportURL = try conversations.exportURL(memoryEntries: memoryStore.entries, pendingOutbox: outboxStore.pending) }
-                        catch { exportURL = nil }
+                        do {
+                            exportURL = try conversations.exportURL(
+                                memoryEntries: memoryStore.entries,
+                                pendingOutbox: outboxStore.pending,
+                                safetyReports: safetyStore.pendingReports,
+                                blockedConversationIDs: Array(safetyStore.blockedConversationIDs)
+                            )
+                        } catch { exportURL = nil }
                     } label: {
                         Label("Prepare all-data JSON export", systemImage: "square.and.arrow.up")
+                    }
+                    Button {
+                        do {
+                            textExportURL = try conversations.exportTextURL(
+                                memoryEntries: memoryStore.entries,
+                                pendingOutbox: outboxStore.pending,
+                                safetyReports: safetyStore.pendingReports
+                            )
+                        } catch { textExportURL = nil }
+                    } label: {
+                        Label("Prepare readable text export", systemImage: "doc.text")
                     }
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label("Share JSON export", systemImage: "doc.text")
+                        }
+                    }
+                    if let textExportURL {
+                        ShareLink(item: textExportURL) {
+                            Label("Share text export", systemImage: "doc.plaintext")
                         }
                     }
                 } header: {
@@ -93,7 +117,7 @@ struct MemorySheet: View {
                             showDeleteAll = true
                         }
                     } footer: {
-                        Text("This clears only saved entries on this iPhone. It does not delete chat history or the gateway's separate server-side ledger.")
+                        Text("Saved entries have no automatic expiry. Turning memory off immediately deletes all saved entries on this iPhone. Deleting them does not delete chat history or the gateway's server-side ledger.")
                     }
                 }
             }
@@ -274,15 +298,18 @@ struct PrivacyPermissionsSheet: View {
                         get: { model.memoryEnabled },
                         set: { model.setMemoryEnabled($0) }
                     ))
-                    Text("Off by default. Only entries you explicitly add or save from a reply enter the local ledger. Turning it off prevents new saves; existing entries remain until you delete them.")
+                    Text("Off by default. When enabled, only notes you explicitly add or replies you explicitly save enter the protected, device-local memory ledger. Chyren does not automatically remember your chats. Turning memory off immediately deletes every saved memory entry on this iPhone. Entries do not expire automatically; they remain until you delete them, turn memory off, or clear local app data. This does not erase chat history or the gateway's separate server ledger.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 Section("Data boundaries") {
                     Label("Voice and chat are sent to your paired gateway for processing.", systemImage: "network")
-                    Label("Saved memory notes stay on this device.", systemImage: "iphone")
+                    Label("Saved memory notes are stored in iOS-protected app files and are not sent by this client.", systemImage: "iphone")
+                    Label("Voice and chat prompts are sent to the paired gateway for processing; its retention is controlled by that operator.", systemImage: "network")
                     Label("Deleting local data does not erase the gateway's separate ledger.", systemImage: "exclamationmark.shield")
-                    Link("Privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")!)
+                    Text("Production privacy-policy URL: NOT CONFIGURED. The publisher must provide an approved public policy URL before App Store submission.")
+                        .font(.footnote)
+                        .foregroundStyle(ChyrenTheme.warning)
                 }
             }
             .navigationTitle("Privacy & Permissions")
@@ -416,7 +443,9 @@ struct SettingsSheet: View {
     @State private var showForget = false
     @State private var showDeleteMemory = false
     @State private var showDeleteHistory = false
+    @State private var showDeleteAllLocalData = false
     @State private var exportURL: URL?
+    @State private var textExportURL: URL?
     @State private var securityError: String?
     @AppStorage("chyren.biometric-lock.enabled") private var biometricLockEnabled = false
 
@@ -446,7 +475,7 @@ struct SettingsSheet: View {
                 Button("Forget device", role: .destructive) { model.forgetDevice() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This removes the paired-device token and permanently clears all unsent messages in the local outbox. Your saved local chat history remains. You can pair again later.")
+                Text("This removes the paired-device token from this iPhone and permanently clears unsent messages. It does not revoke the token at the gateway, delete remote chat records, or delete any server-side account. A gateway revocation/deletion API is not yet available.")
             }
             .confirmationDialog("Delete all saved memory?", isPresented: $showDeleteMemory, titleVisibility: .visible) {
                 Button("Delete saved memory", role: .destructive) { model.deleteSavedMemory() }
@@ -457,6 +486,12 @@ struct SettingsSheet: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This also permanently clears all unsent typed messages in the local outbox. It does not delete the gateway’s separate server-side conversation ledger.")
+            }
+            .confirmationDialog("Delete all Chyren data on this iPhone?", isPresented: $showDeleteAllLocalData, titleVisibility: .visible) {
+                Button("Delete all local data", role: .destructive) { model.deleteAllLocalData() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This clears local chats, saved memory, queued messages, local report drafts, conversation mutes, cached responses, temporary recordings, MP4 clips, exports, the paired-device token and saved gateway URL. It does NOT delete the gateway's remote ledger or revoke the server token. Those require gateway support.")
             }
         }
     }
@@ -516,22 +551,32 @@ struct SettingsSheet: View {
     private var localDataSection: some View {
         Section {
             Toggle("Enable local memory", isOn: memoryBinding)
+            Text("Memory is off by default. Turning it off immediately deletes all saved memory entries. Saved entries have no automatic expiry while memory remains enabled.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             Button {
                 exportURL = model.exportDataURL()
+                textExportURL = model.exportTextURL()
             } label: {
-                Label("Export all data (JSON)", systemImage: "square.and.arrow.up")
+                Label("Prepare JSON and text exports", systemImage: "square.and.arrow.up")
             }
             if let exportURL {
                 ShareLink(item: exportURL) {
                     Label("Share JSON export", systemImage: "doc.text")
                 }
             }
+            if let textExportURL {
+                ShareLink(item: textExportURL) {
+                    Label("Share text export", systemImage: "doc.plaintext")
+                }
+            }
             Button("Delete saved memory", role: .destructive) { showDeleteMemory = true }
-            Button("Clear chat history", role: .destructive) { showDeleteHistory = true }
+            Button("Clear chat history and outbox", role: .destructive) { showDeleteHistory = true }
+            Button("Delete ALL local Chyren data", role: .destructive) { showDeleteAllLocalData = true }
         } header: {
             Text("Local data")
         } footer: {
-            Text("Saved memory is local and opt-in. Chat history is a separate local cache. Neither action erases the gateway's server-side ledger.")
+            Text("Memory and chat history are stored in iOS Data Protection files. Export files are protected in the temporary directory. Neither local deletion action erases the gateway's server-side ledger or revokes the paired token remotely.")
         }
     }
 
@@ -600,18 +645,12 @@ struct SettingsSheet: View {
 
     private var supportSection: some View {
         Section("Support & privacy") {
-            ExternalLinkRow(
-                title: "Privacy policy",
-                subtitle: "Data flow, retention and deletion boundaries",
-                systemImage: "hand.raised",
-                url: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md"
-            )
-            ExternalLinkRow(
-                title: "Support",
-                subtitle: "Report a client issue",
-                systemImage: "questionmark.circle",
-                url: "https://github.com/Mega-Therion/chyren-ios/issues"
-            )
+            Text("Public support contact: NOT CONFIGURED. The publisher must supply a monitored support email address or public contact page before submission.")
+                .font(.footnote)
+                .foregroundStyle(ChyrenTheme.warning)
+            Text("Production privacy policy: NOT CONFIGURED. The publisher must supply the final public policy URL and make it accessible from the app and App Store Connect.")
+                .font(.footnote)
+                .foregroundStyle(ChyrenTheme.warning)
         }
     }
 
