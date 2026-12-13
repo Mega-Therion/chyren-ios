@@ -423,133 +423,15 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Gateway") {
-                    TextField("HTTPS gateway URL", text: $gatewayURL)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                        .autocorrectionDisabled()
-                    Button("Save gateway URL") { model.updateGatewayURL(gatewayURL) }
-                    HStack {
-                        Circle()
-                            .fill(model.gatewayConnected ? ChyrenTheme.success : ChyrenTheme.danger)
-                            .frame(width: 8, height: 8)
-                        Text(model.gatewayConnected ? "Connected · \(model.gatewayLabel)" : model.gatewayLabel)
-                            .font(.footnote)
-                    }
-                    Button("Test connection") {
-                        model.updateGatewayURL(gatewayURL)
-                        Task { await model.refreshConnection() }
-                    }
-                }
-
-                Section {
-                    SecureField("One-time pairing code", text: $pairingCode)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button {
-                        model.updateGatewayURL(gatewayURL)
-                        Task {
-                            await model.pair(code: pairingCode)
-                            pairingCode = ""
-                        }
-                    } label: {
-                        if model.isPairing {
-                            ProgressView()
-                        } else {
-                            Label("Pair with Chyren", systemImage: "link")
-                        }
-                    }
-                    .disabled(pairingCode.trimmingCharacters(in: .whitespacesAndNewlines).count < 6 || model.isPairing)
-                    if model.gateway.isPaired {
-                        Button("Forget this device", role: .destructive) { showForget = true }
-                    }
-                } header: {
-                    Text("Pair this device")
-                } footer: {
-                    Text("Create a one-time code on the Chyren gateway. The paired-device token is stored in the iOS Keychain; provider keys never enter this app.")
-                }
-
-                Section("Local data") {
-                    Toggle("Enable local memory", isOn: Binding(
-                        get: { model.memoryEnabled },
-                        set: { model.setMemoryEnabled($0) }
-                    ))
-                    Button {
-                        exportURL = model.exportDataURL()
-                    } label: {
-                        Label("Export all data (JSON)", systemImage: "square.and.arrow.up")
-                    }
-                    if let exportURL {
-                        ShareLink(item: exportURL) { Label("Share JSON export", systemImage: "doc.text") }
-                    }
-                    Button("Delete saved memory", role: .destructive) { showDeleteMemory = true }
-                    Button("Clear chat history", role: .destructive) { showDeleteHistory = true }
-                } footer: {
-                    Text("Saved memory is local and opt-in. Chat history is a separate local cache. Neither action erases the gateway's server-side ledger.")
-                }
-
-                Section("Security") {
-                    Toggle("Require Face ID, Touch ID or passcode", isOn: Binding(
-                        get: { biometricLockEnabled },
-                        set: { enabled in
-                            if enabled {
-                                let context = LAContext()
-                                var error: NSError?
-                                guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-                                    securityError = error?.localizedDescription ?? "Set a device passcode before enabling the app lock."
-                                    return
-                                }
-                                securityError = nil
-                                biometricLockEnabled = true
-                            } else {
-                                securityError = nil
-                                biometricLockEnabled = false
-                            }
-                        }
-                    ))
-                    Text("When enabled, Chyren locks when the app leaves the foreground and requires device authentication to reopen.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    if let securityError {
-                        Text(securityError)
-                            .font(.footnote)
-                            .foregroundStyle(ChyrenTheme.danger)
-                    }
-                }
-
-                Section("Voice") {
-                    LabeledContent("Speech output", value: "Kokoro · af_heart")
-                    LabeledContent("Speech input", value: "Whisper via paired gateway")
-                    LabeledContent("Interaction", value: "Press and hold")
-                    LabeledContent("Microphone", value: model.microphonePermissionLabel)
-                }
-
-                Section("Accessibility") {
-                    LabeledContent("Text size", value: "Follows iOS Dynamic Type")
-                    LabeledContent("VoiceOver", value: "System accessibility labels")
-                    LabeledContent("Reduce Motion", value: "Uses canonical still portrait")
-                    LabeledContent("Captions", value: "Always on")
-                }
-
-                Section("Support & privacy") {
-                    ExternalLinkRow(title: "Privacy policy", subtitle: "Data flow, retention and deletion boundaries", systemImage: "hand.raised", url: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")
-                    ExternalLinkRow(title: "Support", subtitle: "Report a client issue", systemImage: "questionmark.circle", url: "https://github.com/Mega-Therion/chyren-ios/issues")
-                }
-
-                if let error = model.errorMessage {
-                    Section("Status") {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(ChyrenTheme.danger)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Section("About") {
-                    LabeledContent("Visual identity", value: "Canonical · locked")
-                    LabeledContent("Privacy model", value: "Paired gateway · local opt-in memory")
-                    LabeledContent("Release status", value: "Development build")
-                }
+                gatewaySection
+                pairingSection
+                localDataSection
+                securitySection
+                voiceSection
+                accessibilitySection
+                supportSection
+                statusSection
+                aboutSection
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -576,6 +458,178 @@ struct SettingsSheet: View {
             } message: {
                 Text("This also permanently clears all unsent typed messages in the local outbox. It does not delete the gateway’s separate server-side conversation ledger.")
             }
+        }
+    }
+
+    private var gatewaySection: some View {
+        Section("Gateway") {
+            TextField("HTTPS gateway URL", text: $gatewayURL)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+            Button("Save gateway URL") {
+                model.updateGatewayURL(gatewayURL)
+            }
+            HStack {
+                Circle()
+                    .fill(model.gatewayConnected ? ChyrenTheme.success : ChyrenTheme.danger)
+                    .frame(width: 8, height: 8)
+                Text(model.gatewayConnected ? "Connected · \(model.gatewayLabel)" : model.gatewayLabel)
+                    .font(.footnote)
+            }
+            Button("Test connection") {
+                model.updateGatewayURL(gatewayURL)
+                Task { await model.refreshConnection() }
+            }
+        }
+    }
+
+    private var pairingSection: some View {
+        Section {
+            SecureField("One-time pairing code", text: $pairingCode)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button {
+                model.updateGatewayURL(gatewayURL)
+                Task {
+                    await model.pair(code: pairingCode)
+                    pairingCode = ""
+                }
+            } label: {
+                if model.isPairing {
+                    ProgressView()
+                } else {
+                    Label("Pair with Chyren", systemImage: "link")
+                }
+            }
+            .disabled(pairingCode.trimmingCharacters(in: .whitespacesAndNewlines).count < 6 || model.isPairing)
+            if model.gateway.isPaired {
+                Button("Forget this device", role: .destructive) { showForget = true }
+            }
+        } header: {
+            Text("Pair this device")
+        } footer: {
+            Text("Create a one-time code on the Chyren gateway. The paired-device token is stored in the iOS Keychain; provider keys never enter this app.")
+        }
+    }
+
+    private var localDataSection: some View {
+        Section("Local data") {
+            Toggle("Enable local memory", isOn: memoryBinding)
+            Button {
+                exportURL = model.exportDataURL()
+            } label: {
+                Label("Export all data (JSON)", systemImage: "square.and.arrow.up")
+            }
+            if let exportURL {
+                ShareLink(item: exportURL) {
+                    Label("Share JSON export", systemImage: "doc.text")
+                }
+            }
+            Button("Delete saved memory", role: .destructive) { showDeleteMemory = true }
+            Button("Clear chat history", role: .destructive) { showDeleteHistory = true }
+        } footer: {
+            Text("Saved memory is local and opt-in. Chat history is a separate local cache. Neither action erases the gateway's server-side ledger.")
+        }
+    }
+
+    private var memoryBinding: Binding<Bool> {
+        Binding(
+            get: { model.memoryEnabled },
+            set: { model.setMemoryEnabled($0) }
+        )
+    }
+
+    private var securitySection: some View {
+        Section("Security") {
+            Toggle("Require Face ID, Touch ID or passcode", isOn: biometricLockBinding)
+            Text("When enabled, Chyren locks when the app leaves the foreground and requires device authentication to reopen.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if let securityError {
+                Text(securityError)
+                    .font(.footnote)
+                    .foregroundStyle(ChyrenTheme.danger)
+            }
+        }
+    }
+
+    private var biometricLockBinding: Binding<Bool> {
+        Binding(
+            get: { biometricLockEnabled },
+            set: { setBiometricLock($0) }
+        )
+    }
+
+    private func setBiometricLock(_ enabled: Bool) {
+        guard enabled else {
+            securityError = nil
+            biometricLockEnabled = false
+            return
+        }
+
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            securityError = error?.localizedDescription ?? "Set a device passcode before enabling the app lock."
+            return
+        }
+        securityError = nil
+        biometricLockEnabled = true
+    }
+
+    private var voiceSection: some View {
+        Section("Voice") {
+            LabeledContent("Speech output", value: "Kokoro · af_heart")
+            LabeledContent("Speech input", value: "Whisper via paired gateway")
+            LabeledContent("Interaction", value: "Press and hold")
+            LabeledContent("Microphone", value: model.microphonePermissionLabel)
+        }
+    }
+
+    private var accessibilitySection: some View {
+        Section("Accessibility") {
+            LabeledContent("Text size", value: "Follows iOS Dynamic Type")
+            LabeledContent("VoiceOver", value: "System accessibility labels")
+            LabeledContent("Reduce Motion", value: "Uses canonical still portrait")
+            LabeledContent("Captions", value: "Always on")
+        }
+    }
+
+    private var supportSection: some View {
+        Section("Support & privacy") {
+            ExternalLinkRow(
+                title: "Privacy policy",
+                subtitle: "Data flow, retention and deletion boundaries",
+                systemImage: "hand.raised",
+                url: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md"
+            )
+            ExternalLinkRow(
+                title: "Support",
+                subtitle: "Report a client issue",
+                systemImage: "questionmark.circle",
+                url: "https://github.com/Mega-Therion/chyren-ios/issues"
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var statusSection: some View {
+        if let error = model.errorMessage {
+            Section("Status") {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(ChyrenTheme.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var aboutSection: some View {
+        Section("About") {
+            LabeledContent("Visual identity", value: "Canonical · locked")
+            LabeledContent("Privacy model", value: "Paired gateway · local opt-in memory")
+            LabeledContent("Release status", value: "Development build")
         }
     }
 }
