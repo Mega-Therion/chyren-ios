@@ -13,7 +13,15 @@ let output = outputDirectory.appendingPathComponent("AppIcon.png")
 
 try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
 guard let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
-      let portrait = CGImageSourceCreateImageAtIndex(imageSource, 0, nil) else {
+      let portrait = CGImageSourceCreateThumbnailAtIndex(
+        imageSource,
+        0,
+        [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 4096
+        ] as CFDictionary
+      ) else {
     fatalError("Canonical Chyren portrait is missing or unreadable: \(source.path)")
 }
 
@@ -45,7 +53,11 @@ let destination = CGRect(
     width: drawWidth,
     height: drawHeight
 )
+context.saveGState()
+context.translateBy(x: 0, y: CGFloat(size))
+context.scaleBy(x: 1, y: -1)
 context.draw(portrait, in: destination)
+context.restoreGState()
 
 // A restrained Onyx/gold frame; the canonical face itself is not altered.
 context.setStrokeColor(CGColor(red: 245.0 / 255, green: 183.0 / 255, blue: 0, alpha: 0.95))
