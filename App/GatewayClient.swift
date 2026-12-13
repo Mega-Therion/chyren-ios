@@ -116,7 +116,7 @@ protocol GatewayServicing: AnyObject {
     var baseURLString: String { get set }
     var isPaired: Bool { get }
     func pair(code: String) async throws
-    func forgetDevice()
+    func forgetDevice() -> Bool
     func health() async throws -> GatewayHealth
     func identity() async throws -> DeviceIdentity
     func chat(_ message: String, threadId: String) async throws -> ChatReply
@@ -175,7 +175,7 @@ final class GatewayClient: GatewayServicing {
         try SecureTokenStore.save(grant.token)
     }
 
-    func forgetDevice() { SecureTokenStore.delete() }
+    func forgetDevice() -> Bool { SecureTokenStore.delete() }
 
     func health() async throws -> GatewayHealth {
         try await request(path: "/health", method: "GET", authenticated: false, timeout: 8)
