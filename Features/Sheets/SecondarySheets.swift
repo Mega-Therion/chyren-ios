@@ -377,7 +377,7 @@ struct PortalSheet: View {
     let onOpenChat: () -> Void
     let onOpenMemory: () -> Void
     let onOpenCrew: () -> Void
-    private let portalURL = URL(string: "https://chyrho.vercel.app")
+    private let portalURL = URL(string: "https://chyren-selin.vercel.app")
 
     var body: some View {
         NavigationStack {
