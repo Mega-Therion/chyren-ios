@@ -55,6 +55,9 @@ enum GatewayClientError: LocalizedError {
     case http(Int, String)
     case emptyAnswer
     case invalidAudio
+    case invalidPairingCode
+    case audioTooLarge
+    case textTooLong
 
     var errorDescription: String? {
         switch self {
@@ -64,6 +67,9 @@ enum GatewayClientError: LocalizedError {
         case .http(let code, let message): return "Gateway error (HTTP \(code)): \(message)"
         case .emptyAnswer: return "The gateway returned no answer."
         case .invalidAudio: return "The speech service returned an invalid audio buffer."
+        case .invalidPairingCode: return "Pairing codes must be between 6 and 20 characters."
+        case .audioTooLarge: return "That recording is too large to send. Keep voice turns under 90 seconds."
+        case .textTooLong: return "The speech service accepts at most 1,200 UTF-16 characters per request."
         }
     }
 }
@@ -84,10 +90,12 @@ final class GatewayClient {
     var isPaired: Bool { SecureTokenStore.read()?.isEmpty == false }
 
     func pair(code: String) async throws {
+        let cleanCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (6...20).contains(cleanCode.count) else { throw GatewayClientError.invalidPairingCode }
         let grant: PairGrant = try await request(
             path: "/pair/claim",
             method: "POST",
-            body: ["code": code.trimmingCharacters(in: .whitespacesAndNewlines)],
+            body: ["code": cleanCode],
             authenticated: false,
             timeout: 15
         )
@@ -135,6 +143,7 @@ final class GatewayClient {
     }
 
     func transcribe(audio: Data, mimeType: String = "audio/mp4") async throws -> String {
+        guard audio.count <= 12 * 1024 * 1024 else { throw GatewayClientError.audioTooLarge }
         let payload: TranscriptionReply = try await request(
             path: "/speech/transcribe",
             method: "POST",
@@ -147,6 +156,7 @@ final class GatewayClient {
     }
 
     func speak(_ text: String) async throws -> SpeechClip {
+        guard text.utf16.count <= 1_200 else { throw GatewayClientError.textTooLong }
         let clip: SpeechClip = try await request(
             path: "/speech/speak",
             method: "POST",
