@@ -1237,15 +1237,6 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         return true
     }
 
-    func deleteLocalReportDraft(id: String) {
-        guard safetyStore.removeReport(id: id) else {
-            errorMessage = "The local report draft could not be deleted from protected storage."
-            return
-        }
-        errorMessage = nil
-        captionText = "The local report draft was deleted. No server report had been submitted."
-    }
-
     @discardableResult
     func deleteMemoryEntry(id: String) -> Bool {
         guard memoryStore.delete(id: id) else {
@@ -1345,6 +1336,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         pendingOutboxCount = 0
         memoryEnabled = false
         UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
+        UserDefaults.standard.set(false, forKey: "chyren.biometric-lock.enabled")
+        UserDefaults.standard.set(false, forKey: "chyren.ai-disclosure-seen.v1")
 
         var transientRemovalSucceeded = false
         do {
