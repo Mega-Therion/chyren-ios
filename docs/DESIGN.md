@@ -32,4 +32,4 @@ The avatar is the primary interface. The canonical MP4 is full-screen and the ca
 
 ## Design-source verification boundary
 
-The 22-screen Stitch export referenced in the dispatch was not attached to this conversation, found in the accessible Library, or present in the repository tree. The main avatar screen and the available secondary-sheet requirements were implemented from the Block dispatch and the canonical asset guide; screen-by-screen parity with the complete Stitch export remains unverified until that archive is supplied.
+The 22-screen Stitch export is present at `design/stitch_chyren_sovereign_companion_ui.zip` in this repository. It is being extracted for screen-by-screen review; the current implementation is based on the written dispatch and canonical asset guide, and visual parity is not claimed until that review is complete.
