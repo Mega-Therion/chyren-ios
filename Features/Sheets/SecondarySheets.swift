@@ -313,7 +313,7 @@ struct OutboxSheet: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.primary)
                                     .lineLimit(5)
-                                Text("Saved \(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · conversation \(item.conversationID.prefix(8))")
+                                Text("Saved \(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · \(URL(string: item.gatewayBaseURL ?? "")?.host ?? "unknown gateway") · conversation \(item.conversationID.prefix(8))")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
