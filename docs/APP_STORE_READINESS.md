@@ -45,7 +45,7 @@ Official sources:
 
 ### Why Data Protection rather than app-managed encryption?
 
-App-owned files use NSFileProtectionComplete and the containing directory receives the complete protection class. The paired bearer token uses Keychain with device-only, when-unlocked accessibility. This uses iOS device-bound encryption and operating-system key lifecycle rather than storing an app-managed encryption key beside encrypted files or implementing custom cryptography. It is a stronger baseline than plaintext UserDefaults JSON, but it does not protect data while the device is unlocked and the app is authorized, nor does it delete gateway copies. Physical-device validation of AVAudioRecorder and AVPlayer file protection remains outstanding.
+App-owned files use NSFileProtectionComplete and the containing directory receives the complete protection class. The paired bearer token uses Keychain with device-only, when-unlocked accessibility. The local protected directory and every file are excluded from device backup. This uses iOS device-bound encryption and operating-system key lifecycle rather than storing an app-managed encryption key beside encrypted files or implementing custom cryptography. It is a stronger baseline than plaintext UserDefaults JSON, but it does not protect data while the device is unlocked and the app is authorized, nor does it delete gateway copies. Physical-device validation of AVAudioRecorder and AVPlayer file protection remains outstanding.
 
 ## App Store privacy nutrition label — working draft
 
