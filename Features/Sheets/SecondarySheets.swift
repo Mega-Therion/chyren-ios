@@ -337,7 +337,11 @@ struct OutboxSheet: View {
                         }
                     }
                     .disabled(!model.canRetryOutbox || model.pendingOutboxCount == 0 || model.isDrainingOutbox)
-                    Text(model.gatewayConnected ? "The paired gateway is reachable." : "Messages stay on this device until the paired gateway is reachable.")
+                    Text(model.gatewayConnected
+                         ? (model.canRetryOutbox || model.pendingOutboxCount == 0
+                            ? "The paired gateway is reachable."
+                            : "Queued messages target a different gateway. Switch back or delete them.")
+                         : "Messages stay on this device until the paired gateway is reachable.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
