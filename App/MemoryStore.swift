@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 public struct LocalMemoryEntry: Codable, Equatable, Identifiable, Sendable {
     public let id: String
