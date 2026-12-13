@@ -255,7 +255,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         completedRecorder?.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         guard let url = recordingURL else {
+            errorMessage = "The microphone recording did not produce an audio file."
             state = .paused
+            transitionVoice(to: .error)
             return
         }
         recordingURL = nil
@@ -897,6 +899,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             guard activeOperationID == operationID else { return }
             errorMessage = error.localizedDescription
             finishSpeech(expectedOperationID: operationID)
+            transitionVoice(to: .error)
             state = .offline
         }
     }
@@ -909,6 +912,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
                 finishSpeech(expectedOperationID: activeOperationID)
             } else {
                 state = .thinking
+                transitionVoice(to: .thinking)
             }
             return
         }
@@ -1134,6 +1138,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             pushToTalkHeld = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             errorMessage = "The microphone recording did not finish successfully."
+            transitionVoice(to: .error)
             state = .offline
         }
     }
@@ -1158,6 +1163,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         guard flag else {
             errorMessage = "Chyren's audio playback stopped unexpectedly."
             finishSpeech(expectedOperationID: activeOperationID)
+            transitionVoice(to: .error)
             state = .offline
             return
         }
@@ -1172,6 +1178,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         } catch {
             errorMessage = error.localizedDescription
             finishSpeech()
+            transitionVoice(to: .error)
             state = .offline
         }
     }
