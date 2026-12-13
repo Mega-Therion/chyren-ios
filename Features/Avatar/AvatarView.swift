@@ -7,76 +7,58 @@ struct AvatarView: View {
         GeometryReader { geometry in
             ZStack {
                 ChyrenTheme.void.ignoresSafeArea()
+                AvatarVideoView()
+                    .ignoresSafeArea()
+                    .overlay {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black.opacity(0.58), location: 0),
+                                .init(color: .clear, location: 0.24),
+                                .init(color: .clear, location: 0.52),
+                                .init(color: ChyrenTheme.void.opacity(0.76), location: 0.76),
+                                .init(color: ChyrenTheme.void, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .onTapGesture { model.interrupt() }
+
                 VStack(spacing: 14) {
                     header
                         .padding(.horizontal, 22)
                         .padding(.top, 8)
 
-                    AvatarVideoView()
-                        .overlay {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .black.opacity(0.12), location: 0),
-                                    .init(color: .clear, location: 0.42),
-                                    .init(color: ChyrenTheme.void.opacity(0.92), location: 1)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        }
-                        .overlay(alignment: .top) {
-                            Text("CHYREN")
-                                .font(.system(size: 14, weight: .medium, design: .rounded))
-                                .tracking(7)
-                                .foregroundStyle(ChyrenTheme.gold.opacity(0.9))
-                                .padding(.top, 20)
-                        }
-                        .overlay(alignment: .bottom) {
-                            VStack(spacing: 5) {
-                                Text("A PRIVATE CHANNEL")
-                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                                    .tracking(2.2)
-                                    .foregroundStyle(.white.opacity(0.68))
-                                Text(model.state == .speaking ? "Interrupt me whenever you need." : "Tap the portrait to interrupt.")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.white.opacity(0.86))
-                            }
-                            .padding(.bottom, 18)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                                .stroke(.white.opacity(0.08), lineWidth: 1)
-                        }
-                        .frame(height: min(geometry.size.height * 0.52, 460))
-                        .padding(.horizontal, 14)
-                        .onTapGesture { model.interrupt() }
+                    Spacer(minLength: geometry.size.height * 0.28)
 
                     captionRail
                         .padding(.horizontal, 18)
 
-                    PhonemeTimelineView(spans: model.spans, activeIndex: model.activeSpanIndex)
-                        .padding(.horizontal, 18)
+                    if model.state == .speaking {
+                        PhonemeTimelineView(spans: model.spans, activeIndex: model.activeSpanIndex)
+                            .padding(.horizontal, 18)
+                            .transition(.opacity)
+                    }
 
                     if let error = model.errorMessage {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(ChyrenTheme.danger)
                             Text(error)
-                                .font(.system(size: 12))
+                                .font(.custom("Geist", size: 12, relativeTo: .footnote))
                                 .foregroundStyle(ChyrenTheme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, 20)
                     }
 
-                    Spacer(minLength: 0)
                     controls
                         .padding(.horizontal, 20)
                     navigation
                         .padding(.horizontal, 24)
                         .padding(.bottom, 10)
                 }
+                .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .simultaneousGesture(
@@ -108,7 +90,7 @@ struct AvatarView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Eyebrow(text: "SOVEREIGN COMPANION", color: ChyrenTheme.gold)
                 Text("Chyren")
-                    .font(.system(size: 24, weight: .medium, design: .rounded))
+                    .font(.custom("Archivo", size: 27, relativeTo: .title2))
                     .foregroundStyle(ChyrenTheme.ink)
             }
             Spacer()
@@ -118,7 +100,7 @@ struct AvatarView: View {
                     .frame(width: 7, height: 7)
                     .shadow(color: ChyrenTheme.stateColor(model.state).opacity(0.7), radius: 7)
                 Text(model.stateLabel)
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .font(.custom("Geist", size: 10, relativeTo: .caption))
                     .tracking(1.3)
                     .foregroundStyle(ChyrenTheme.stateColor(model.state))
                 if model.state == .listening {
@@ -129,42 +111,46 @@ struct AvatarView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
-            .background(ChyrenTheme.surface, in: Capsule())
+            .background(.ultraThinMaterial, in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Chyren status: \(model.stateLabel)")
         }
     }
 
     private var captionRail: some View {
         GlassPanel {
             VStack(alignment: .leading, spacing: 8) {
-                Eyebrow(text: "LIVE CAPTIONS", color: ChyrenTheme.cyan)
+                Eyebrow(text: "LIVE CAPTIONS", color: model.state == .listening ? ChyrenTheme.cyan : ChyrenTheme.gold)
                 Text(model.captionText)
-                    .font(.system(size: 14, weight: .regular))
+                    .font(.custom("Geist", size: 14, relativeTo: .body))
                     .foregroundStyle(ChyrenTheme.ink)
-                    .lineLimit(3)
+                    .lineLimit(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel("Current conversation caption: \(model.captionText)")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var controls: some View {
         VStack(spacing: 8) {
             Text(model.isRecording ? "MICROPHONE LIVE · RELEASE TO SEND" : "PRESS AND HOLD TO SPEAK")
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .font(.custom("Geist", size: 10, relativeTo: .caption))
                 .tracking(1.3)
                 .foregroundStyle(model.isRecording ? ChyrenTheme.cyan : ChyrenTheme.muted)
-            Text(model.isRecording ? "Listening…" : "Your voice is transcribed by Chyren's local Whisper service.")
-                .font(.system(size: 10))
+            Text(model.isRecording ? "Listening…" : "Your voice is processed by the paired Chyren gateway.")
+                .font(.custom("Geist", size: 11, relativeTo: .caption))
                 .foregroundStyle(ChyrenTheme.muted)
                 .lineLimit(1)
             Text(model.isRecording ? "RELEASE TO SEND" : "HOLD TO SPEAK")
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .font(.custom("Geist", size: 12, relativeTo: .caption).weight(.bold))
                 .tracking(1.5)
                 .foregroundStyle(ChyrenTheme.void)
                 .frame(width: 190, height: 46)
                 .background(model.isRecording ? ChyrenTheme.cyan : ChyrenTheme.gold, in: Capsule())
                 .shadow(color: (model.isRecording ? ChyrenTheme.cyan : ChyrenTheme.gold).opacity(0.22), radius: 14, y: 4)
+                .contentShape(Capsule())
                 .gesture(
                     LongPressGesture(minimumDuration: 0.28)
                         .onChanged { pressing in
@@ -172,8 +158,11 @@ struct AvatarView: View {
                         }
                         .onEnded { _ in model.endPushToTalk() }
                 )
-                .accessibilityLabel("Press and hold to speak. Release to send.")
-                .accessibilityHint("The microphone is active only while the Listening state is visible.")
+                .accessibilityElement()
+                .accessibilityLabel(model.isRecording ? "Microphone live. Stop and send." : "Press and hold to speak.")
+                .accessibilityHint("VoiceOver users can use the custom actions to start or stop a recording.")
+                .accessibilityAction(named: Text("Start recording")) { model.beginPushToTalk() }
+                .accessibilityAction(named: Text("Stop and send")) { model.endPushToTalk() }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 5)
@@ -197,9 +186,9 @@ struct AvatarView: View {
                 Image(systemName: icon)
                     .font(.system(size: 16, weight: .medium))
                 Text(title)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.custom("Geist", size: 9, relativeTo: .caption2))
             }
-            .foregroundStyle(ChyrenTheme.muted)
+            .foregroundStyle(ChyrenTheme.ink.opacity(0.72))
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
