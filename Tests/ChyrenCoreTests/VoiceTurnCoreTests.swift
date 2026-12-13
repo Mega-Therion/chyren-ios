@@ -124,6 +124,14 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertTrue(VoiceStageDeadline.allCases.allSatisfy { $0.seconds.isFinite && $0.seconds > 0 })
     }
 
+    func testVideoQueueMemoryAndClipCountBudgetIsBounded() {
+        XCTAssertTrue(AvatarVideoBudget.canQueue(clipCount: 0, queuedBytes: 0, newClipBytes: 1024))
+        XCTAssertTrue(AvatarVideoBudget.canQueue(clipCount: 2, queuedBytes: 10 * 1024 * 1024, newClipBytes: 1 * 1024 * 1024))
+        XCTAssertFalse(AvatarVideoBudget.canQueue(clipCount: 3, queuedBytes: 0, newClipBytes: 1))
+        XCTAssertFalse(AvatarVideoBudget.canQueue(clipCount: 1, queuedBytes: 24 * 1024 * 1024, newClipBytes: 1))
+        XCTAssertFalse(AvatarVideoBudget.canQueue(clipCount: 0, queuedBytes: 0, newClipBytes: 24 * 1024 * 1024 + 1))
+    }
+
     func testVideoFailureAndReduceMotionAlwaysChooseCanonicalPortrait() {
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: false, reduceMotion: false, playbackFailed: true), .canonicalPortrait)
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: true, playbackFailed: false), .canonicalPortrait)
