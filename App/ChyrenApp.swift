@@ -184,7 +184,7 @@ private struct MeetChyrenView: View {
                     .background(ChyrenTheme.surface, in: RoundedRectangle(cornerRadius: 18))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(ChyrenTheme.line, lineWidth: 1))
 
-                    Text("Chyren generates responses using AI models. Responses can be wrong; verify important information. Voice recordings and chat messages are sent to the gateway you pair with for processing. The gateway maintains its own conversation ledger; this device keeps a separate local chat history.")
+                    Text("Chyren generates responses using AI models. Responses can be wrong; verify important information. Gateway safety filtering is not verified by this client. Voice recordings and chat messages are sent to the gateway you pair with for processing. The gateway maintains its own conversation ledger; this device keeps a separate local chat history.")
                         .font(.custom("Geist", size: 14, relativeTo: .body))
                         .foregroundStyle(ChyrenTheme.muted)
                         .multilineTextAlignment(.center)
