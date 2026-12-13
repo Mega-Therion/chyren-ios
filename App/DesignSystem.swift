@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AvatarState: String, CaseIterable, Identifiable {
+enum AvatarState: String, CaseIterable, Identifiable, Equatable {
     case listening, thinking, speaking, paused, offline
     var id: String { rawValue }
 }
