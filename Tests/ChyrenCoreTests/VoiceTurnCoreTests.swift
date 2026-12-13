@@ -25,11 +25,24 @@ final class VoiceTurnCoreTests: XCTestCase {
             var machine = VoiceTurnStateMachine()
             var gate = TurnGenerationGate()
             let oldTurn = gate.begin()
-            XCTAssertTrue(machine.transition(to: active))
+            XCTAssertTrue(machine.transition(to: .listening))
+            if active == .thinking || active == .speaking {
+                XCTAssertTrue(machine.transition(to: .thinking))
+            }
+            if active == .speaking {
+                XCTAssertTrue(machine.transition(to: .speaking))
+            }
+            XCTAssertEqual(machine.phase, active)
             XCTAssertTrue(machine.transition(to: .interrupted))
             gate.invalidate()
             XCTAssertFalse(gate.accepts(oldTurn), "stale response accepted after interrupt from \(active)")
         }
+    }
+
+    func testTapInterruptFromIdleLeavesAStableRestState() {
+        var machine = VoiceTurnStateMachine()
+        XCTAssertTrue(machine.transition(to: .interrupted))
+        XCTAssertTrue(machine.transition(to: .idle))
     }
 
     func testCancelledThenLateOldResponseCannotPassGenerationGuard() {
@@ -53,6 +66,15 @@ final class VoiceTurnCoreTests: XCTestCase {
     func testLatencyTargetsAreDefinedForAllStages() {
         XCTAssertEqual(VoiceLatencyStage.allCases.count, 8)
         XCTAssertTrue(VoiceLatencyStage.allCases.allSatisfy { $0.targetMs > 0 })
+    }
+
+    func testLatencyBudgetOverrunIsReportedDeterministically() {
+        var ledger = VoiceLatencyLedger()
+        ledger.begin(at: 100)
+        _ = ledger.mark(.micStarted, at: 100.2)
+        _ = ledger.mark(.sttFinal, at: 105)
+        XCTAssertFalse(ledger.exceededTarget(.micStarted))
+        XCTAssertTrue(ledger.exceededTarget(.sttFinal))
     }
 
     func testVideoFailureAndReduceMotionAlwaysChooseCanonicalPortrait() {
