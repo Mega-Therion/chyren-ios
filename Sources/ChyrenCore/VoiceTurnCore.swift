@@ -87,8 +87,17 @@ public enum VoiceStageDeadline: String, CaseIterable, Sendable {
 
 public enum AvatarFallbackPolicy {
     public enum Surface: Equatable, Sendable { case idleLoop, canonicalPortrait, speechVideo }
-    public static func surface(videoAvailable: Bool, reduceMotion: Bool, playbackFailed: Bool) -> Surface {
-        if playbackFailed || reduceMotion { return .canonicalPortrait }
+
+    public static func surface(
+        videoAvailable: Bool,
+        reduceMotion: Bool,
+        playbackFailed: Bool,
+        lowPowerMode: Bool = false,
+        thermalCritical: Bool = false
+    ) -> Surface {
+        if playbackFailed || reduceMotion || lowPowerMode || thermalCritical {
+            return .canonicalPortrait
+        }
         return videoAvailable ? .speechVideo : .idleLoop
     }
 }
