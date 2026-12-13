@@ -1,9 +1,8 @@
 import Foundation
 import AVFoundation
 import Combine
-import ChyrenCore
 
-enum AppSheet: String, Identifiable {
+enum AppSheet: String, Identifiable, Equatable {
     case memory, crew, portal, settings, typed
     var id: String { rawValue }
 }
@@ -109,7 +108,9 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
         errorMessage = nil
         Task {
             let granted = await requestMicrophonePermission()
-            guard granted, self.pushToTalkHeld else {
+            guard self.pushToTalkHeld else { return }
+            guard granted else {
+                self.pushToTalkHeld = false
                 errorMessage = "Microphone access is off. Allow it in Settings to speak to Chyren."
                 state = .paused
                 return
@@ -134,6 +135,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 state = .listening
                 captionText = "Listening. Release to send your turn."
             } catch {
+                self.pushToTalkHeld = false
                 errorMessage = error.localizedDescription
                 state = .offline
             }
