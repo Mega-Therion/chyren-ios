@@ -60,6 +60,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var videoFallbackAudio: [ObjectIdentifier: SpeechAudioSegment] = [:]
     private var videoStatusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     private var resumingVideoAfterAudioFallback = false
+    private var videoPlaybackDegraded = false
     private var videoSynthesisFinished = false
     private var pendingAudioFallbackChunks: [String]?
     private var videoPlaybackOffsetMs = 0.0
@@ -625,7 +626,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         spans.append(contentsOf: cues.map { $0.offset(by: videoPlaybackOffsetMs) })
         videoPlaybackOffsetMs += clip.durationMs
         speechVideoPlayer = queue
-        forcePortraitFallback = false
+        if !videoPlaybackDegraded { forcePortraitFallback = false }
         installVideoEndObserver(for: turnID)
         installVideoClock(for: queue, turnID: turnID)
         queue.play()
@@ -677,6 +678,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
               let fallback = videoFallbackAudio.removeValue(forKey: itemID),
               let queue = speechVideoPlayer else { return }
         forcePortraitFallback = true
+        videoPlaybackDegraded = true
         voiceLogger.error("turn=\(turnID, privacy: .public) stage=video_decode_failed; same_audio_portrait_fallback=true")
         videoStatusObservations.removeValue(forKey: itemID)
         if let url = videoItemFiles.removeValue(forKey: itemID) {
@@ -768,6 +770,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         videoSynthesisFinished = false
         pendingAudioFallbackChunks = nil
         forcePortraitFallback = false
+        videoPlaybackDegraded = false
+        resumingVideoAfterAudioFallback = false
 
         let videoChunks = SpeechTextChunker.split(text, maximumUTF16: 100, firstChunkMaximumUTF16: 32)
         guard let firstVideoChunk = videoChunks.first else {
