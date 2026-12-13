@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: chyren-ios-${{ github.event.pull_request.head.ref || github.ref }}
+  group: chyren-ios-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
 
   ios-build:
     name: iOS simulator build
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
