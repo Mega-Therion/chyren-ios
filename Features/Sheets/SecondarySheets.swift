@@ -3,6 +3,11 @@ import SafariServices
 
 struct MemorySheet: View {
     @ObservedObject var store: ConversationStore
+    let activeID: String?
+    let onSelect: (String) -> Void
+    let onNewConversation: () -> Void
+    let onDeleteAll: () -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var exportURL: URL?
     @State private var showDeleteAll = false
 
@@ -24,6 +29,9 @@ struct MemorySheet: View {
                             Label("Share JSON export", systemImage: "doc.text")
                         }
                     }
+                    if let portalURL = URL(string: "https://chyrho.vercel.app") {
+                        Link("Open gateway ledger in Chyren Portal", destination: portalURL)
+                    }
                 } header: { Text("Local memory") }
 
                 Section("Conversations · \(store.conversations.count)") {
@@ -31,27 +39,43 @@ struct MemorySheet: View {
                         ContentUnavailableView("No saved conversations", systemImage: "text.bubble")
                     } else {
                         ForEach(store.conversations) { conversation in
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(conversation.title)
-                                    .font(.subheadline.weight(.semibold))
-                                    .lineLimit(2)
-                                Text("\(conversation.messages.count) messages · \(conversation.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                if let last = conversation.messages.last {
-                                    Text(last.text)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
+                            Button {
+                                onSelect(conversation.id)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(conversation.title)
+                                            .font(.subheadline.weight(.semibold))
+                                            .lineLimit(2)
+                                        Text("\(conversation.messages.count) messages · \(conversation.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        if let last = conversation.messages.last {
+                                            Text(last.text)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(2)
+                                        }
+                                    }
+                                    Spacer(minLength: 8)
+                                    if activeID == conversation.id {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(ChyrenTheme.gold)
+                                    }
                                 }
+                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
                             }
-                            .padding(.vertical, 4)
+                            .buttonStyle(.plain)
                         }
                         .onDelete { offsets in
                             for index in offsets.sorted(by: >) {
                                 let id = store.conversations[index].id
                                 store.delete(id)
                             }
+                            if let next = store.activeConversationID { onSelect(next) }
+                            else { onDeleteAll() }
                         }
                     }
                 }
@@ -66,9 +90,17 @@ struct MemorySheet: View {
             }
             .navigationTitle("Memory & Ledger")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        onNewConversation()
+                        dismiss()
+                    } label: { Label("New", systemImage: "plus") }
+                }
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            }
             .confirmationDialog("Delete all local conversations?", isPresented: $showDeleteAll, titleVisibility: .visible) {
-                Button("Delete local memory", role: .destructive) { store.deleteAll() }
+                Button("Delete local memory", role: .destructive) { onDeleteAll() }
                 Button("Cancel", role: .cancel) {}
             }
         }
@@ -131,6 +163,7 @@ struct SettingsSheet: View {
     @State private var gatewayURL = GatewayClient.defaultURL
     @State private var pairingCode = ""
     @State private var showForget = false
+    @State private var showDeleteMemory = false
     @State private var exportURL: URL?
 
     var body: some View {
@@ -173,7 +206,7 @@ struct SettingsSheet: View {
                         }
                     }
                     .disabled(pairingCode.trimmingCharacters(in: .whitespacesAndNewlines).count < 6 || model.isPairing)
-                    if model.gatewayConnected {
+                    if model.gateway.isPaired {
                         Button("Forget this device", role: .destructive) { showForget = true }
                     }
                 } footer: {
@@ -190,7 +223,7 @@ struct SettingsSheet: View {
                     if let exportURL {
                         ShareLink(item: exportURL) { Label("Share memory export", systemImage: "doc.text") }
                     }
-                    Button("Delete all local memory", role: .destructive) { model.conversations.deleteAll() }
+                    Button("Delete all local memory", role: .destructive) { showDeleteMemory = true }
                 } footer: {
                     Text("Local deletion does not erase the gateway's separate conversation ledger. Use the gateway's own retention controls for server-side records.")
                 }
@@ -211,8 +244,17 @@ struct SettingsSheet: View {
             .navigationTitle("Settings & Privacy")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { gatewayURL = model.gateway.baseURLString }
-            .confirmationDialog("Forget this paired device?", isPresented: $showForget, titleVisibility: .visible) {
+            .onChange(of: pairingCode) { _, value in
+                if value.count > 20 { pairingCode = String(value.prefix(20)) }
+            }
+            .alert("Forget this paired device?", isPresented: $showForget) {
                 Button("Forget device", role: .destructive) { model.forgetDevice() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This removes the device token from this iPhone. You can pair it again later.")
+            }
+            .confirmationDialog("Delete all local memory?", isPresented: $showDeleteMemory, titleVisibility: .visible) {
+                Button("Delete local memory", role: .destructive) { model.deleteLocalMemory() }
                 Button("Cancel", role: .cancel) {}
             }
         }
