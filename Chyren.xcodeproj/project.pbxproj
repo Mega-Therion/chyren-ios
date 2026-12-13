@@ -24,6 +24,7 @@
     000000000000000000000031 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000032 /* PrivacyInfo.xcprivacy */; };
     000000000000000000000057 /* SpeechTextChunker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000058 /* SpeechTextChunker.swift */; };
     000000000000000000000059 /* MemoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000060 /* MemoryStore.swift */; };
+    000000000000000000000061 /* OutboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000062 /* OutboxStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +48,7 @@
     000000000000000000000034 /* Chyren.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chyren.app; sourceTree = BUILT_PRODUCTS_DIR; };
     000000000000000000000058 /* SpeechTextChunker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTextChunker.swift; sourceTree = "<group>"; };
     000000000000000000000060 /* MemoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryStore.swift; sourceTree = "<group>"; };
+    000000000000000000000062 /* OutboxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutboxStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -83,7 +85,8 @@
         000000000000000000000008 /* GatewayClient.swift */,
         000000000000000000000010 /* ConversationStore.swift */,
         000000000000000000000012 /* ChyrenModel.swift */,
-        000000000000000000000060 /* MemoryStore.swift */
+        000000000000000000000060 /* MemoryStore.swift */,
+        000000000000000000000062 /* OutboxStore.swift */
       );
       path = App;
       sourceTree = "<group>";
@@ -219,7 +222,8 @@
         000000000000000000000021 /* SecondarySheets.swift in Sources */,
         000000000000000000000023 /* PhonemeTimeline.swift in Sources */,
         000000000000000000000057 /* SpeechTextChunker.swift in Sources */,
-        000000000000000000000059 /* MemoryStore.swift in Sources */
+        000000000000000000000059 /* MemoryStore.swift in Sources */,
+        000000000000000000000061 /* OutboxStore.swift in Sources */
       );
       runOnlyForDeploymentPostprocessing = 0;
     };
