@@ -498,7 +498,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     private func transitionVoice(to next: VoiceTurnPhase) {
-        guard voiceStateMachine.transition(to: next) else {
+        if !voiceStateMachine.transition(to: next) {
             voiceLogger.error("illegal voice transition from=\(self.voiceStateMachine.phase.rawValue, privacy: .public) to=\(next.rawValue, privacy: .public)")
             _ = voiceStateMachine.transition(to: .error)
         }
