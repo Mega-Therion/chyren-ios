@@ -31,10 +31,7 @@ struct ChatReply: Decodable, Sendable {
     /// The client fails closed for explicit gateway moderation states other than "allowed".
     /// Absence of this metadata is a backend integration gap, not proof that filtering occurred.
     var shouldWithholdForSafety: Bool {
-        guard let disposition = safety?.disposition?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return disposition != "allowed"
+        GatewaySafetyDispositionPolicy.shouldWithhold(safety?.disposition)
     }
 
     var spokenText: String {
