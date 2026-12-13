@@ -43,9 +43,9 @@ struct ChyrenApp: App {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background {
+                if phase == .background || phase == .inactive {
                     model.interrupt()
-                    if biometricLockEnabled { isUnlocked = false }
+                    if phase == .background && biometricLockEnabled { isUnlocked = false }
                 } else if phase == .active {
                     if biometricLockEnabled && !isUnlocked { authenticate() }
                     if model.pendingOutboxCount > 0 {
