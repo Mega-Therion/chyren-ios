@@ -14,7 +14,8 @@ public struct VoiceTurnStateMachine: Sendable {
         case .idle: allowed = [.listening, .thinking, .interrupted, .error]
         case .listening: allowed = [.thinking, .interrupted, .error]
         case .thinking: allowed = [.speaking, .idle, .interrupted, .error]
-        case .speaking: allowed = [.speaking, .idle, .interrupted, .error]
+        // Speech may temporarily return to synthesis between pipelined clips.
+        case .speaking: allowed = [.speaking, .thinking, .idle, .interrupted, .error]
         case .interrupted: allowed = [.idle, .listening, .thinking, .error]
         case .error: allowed = [.idle, .listening, .thinking, .interrupted]
         }
