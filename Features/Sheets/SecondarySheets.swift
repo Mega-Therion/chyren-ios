@@ -493,7 +493,7 @@ struct SettingsSheet: View {
 
                 Section("Support & privacy") {
                     ExternalLinkRow(title: "Privacy policy", subtitle: "Data flow, retention and deletion boundaries", systemImage: "hand.raised", url: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")
-                    ExternalLinkRow(title: "Support", subtitle: "Report a client issue", systemImage: "lifepresence", url: "https://github.com/Mega-Therion/chyren-ios/issues")
+                    ExternalLinkRow(title: "Support", subtitle: "Report a client issue", systemImage: "questionmark.circle", url: "https://github.com/Mega-Therion/chyren-ios/issues")
                 }
 
                 if let error = model.errorMessage {
