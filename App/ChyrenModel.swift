@@ -39,6 +39,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     @Published var isDrainingOutbox = false
     private var outboxReconnectTask: Task<Void, Never>?
     private var isRefreshingConnection = false
+    private var appIsActive = true
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
     private var player: AVAudioPlayer?
@@ -364,13 +365,18 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
     }
 
+    func setAppActive(_ active: Bool) {
+        appIsActive = active
+        if !active { stopOutboxReconnectMonitor() }
+    }
+
     func stopOutboxReconnectMonitor() {
         outboxReconnectTask?.cancel()
         outboxReconnectTask = nil
     }
 
     func startOutboxReconnectMonitor() {
-        guard outboxReconnectTask == nil, pendingOutboxCount > 0, !gatewayConnected, gateway.isPaired else { return }
+        guard appIsActive, outboxReconnectTask == nil, pendingOutboxCount > 0, !gatewayConnected, gateway.isPaired else { return }
         outboxReconnectTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
