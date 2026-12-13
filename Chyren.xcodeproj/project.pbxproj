@@ -150,7 +150,6 @@
       buildPhases = (
         000000000000000000000048 /* Sources */,
         000000000000000000000035 /* Frameworks */,
-        000000000000000000000056 /* Generate canonical app icon */,
         000000000000000000000049 /* Resources */
       );
       buildRules = ();
@@ -234,7 +233,8 @@
         000000000000000000000017 /* PhonemeTimelineView.swift in Sources */,
         000000000000000000000019 /* TypedChatSheet.swift in Sources */,
         000000000000000000000021 /* SecondarySheets.swift in Sources */,
-        000000000000000000000023 /* PhonemeTimeline.swift in Sources */
+        000000000000000000000023 /* PhonemeTimeline.swift in Sources */,
+        000000000000000000000057 /* SpeechTextChunker.swift in Sources */
       );
       runOnlyForDeploymentPostprocessing = 0;
     };
