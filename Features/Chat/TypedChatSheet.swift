@@ -78,7 +78,7 @@ struct TypedChatSheet: View {
     }
 
     private var activeConversation: LocalConversation? {
-        conversations.conversations.first(where: { $0.id == model.activeConversationID })
+        conversations.activeConversationID.flatMap { id in conversations.conversations.first(where: { $0.id == id }) }
     }
 
     var body: some View {
