@@ -152,7 +152,7 @@ final class ProtectedLocalStoreTests: XCTestCase {
 
         // Turning it off again purges on every opt-out, including if another
         // explicit save occurred after the user re-enabled memory.
-        try store.saveData(Data("[{\\"content\\":\\"new note\\"}]".utf8), forKey: "chyren.local-memory.v1")
+        try store.saveData(Data(#"[{"content":"new note"}]"#.utf8), forKey: "chyren.local-memory.v1")
         XCTAssertTrue(LocalMemoryConsentPolicy.apply(newValue: false) {
             store.removeData(forKey: "chyren.local-memory.v1")
         })
