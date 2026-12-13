@@ -35,6 +35,15 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertEqual(machine.phase, .idle)
     }
 
+    func testPipelinedSpeechMayReturnToThinkingBetweenChunks() {
+        var machine = VoiceTurnStateMachine()
+        XCTAssertTrue(machine.transition(to: .thinking))
+        XCTAssertTrue(machine.transition(to: .speaking))
+        XCTAssertTrue(machine.transition(to: .thinking))
+        XCTAssertTrue(machine.transition(to: .speaking))
+        XCTAssertTrue(machine.transition(to: .idle))
+    }
+
     func testRejectsIllegalTransitions() {
         var machine = VoiceTurnStateMachine()
         XCTAssertFalse(machine.transition(to: .speaking))
