@@ -75,7 +75,7 @@ struct AvatarView: View {
         }
         .sheet(item: $model.activeSheet) { sheet in
             switch sheet {
-            case .memory: MemorySheet(store: model.conversations)
+            case .memory: MemorySheet(store: model.conversations, activeID: model.conversations.activeConversationID, onSelect: model.selectConversation, onNewConversation: model.newConversation, onDeleteAll: model.deleteLocalMemory)
             case .crew: CrewSheet()
             case .portal: PortalSheet()
             case .settings: SettingsSheet(model: model)
