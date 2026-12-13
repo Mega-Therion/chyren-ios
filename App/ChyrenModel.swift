@@ -516,8 +516,14 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             work.cancel()
         }
         do {
-            let result = try await work.value
+            let result = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+                timer.cancel()
+            }
             timer.cancel()
+            if timedOut { throw GatewayClientError.stageTimeout(stage) }
             return result
         } catch {
             timer.cancel()
@@ -715,7 +721,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
 
         do {
-            let firstVideo = try await withStageTimeout(seconds: 5, stage: "first lip-sync video") {
+            let firstVideo = try await withStageTimeout(seconds: 2, stage: "first lip-sync video") {
                 try await self.gateway.speakVideo(firstVideoChunk, voice: "af_heart")
             }
             try Task.checkCancellation()
