@@ -16,7 +16,7 @@ struct PhonemeTimelineView: View {
         if !spans.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Eyebrow(text: "KOKORO PHONEME CLOCK")
+                    Eyebrow(text: "AUDIO-SYNCED PHONEME CUES")
                     Spacer()
                     if let activeIndex, spans.indices.contains(activeIndex) {
                         Text("\(spans[activeIndex].phoneme) · \(spans[activeIndex].mouth.uppercased())")
@@ -46,7 +46,7 @@ struct PhonemeTimelineView: View {
                         .foregroundStyle(ChyrenTheme.ink)
                         .lineLimit(1)
                     Spacer()
-                    Text("\(spans.count) timed spans")
+                    Text("\(spans.count) cue spans")
                         .font(.custom("Geist", size: 10, relativeTo: .caption2))
                         .foregroundStyle(ChyrenTheme.muted)
                 }
