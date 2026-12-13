@@ -3,6 +3,7 @@ import SwiftUI
 struct AvatarView: View {
     @EnvironmentObject private var model: ChyrenModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var selectedMemoryEntry: LocalMemoryEntry?
 
     var body: some View {
         GeometryReader { geometry in
@@ -76,11 +77,52 @@ struct AvatarView: View {
         }
         .sheet(item: $model.activeSheet) { sheet in
             switch sheet {
-            case .memory: MemorySheet(store: model.conversations, activeID: model.conversations.activeConversationID, onSelect: model.selectConversation, onNewConversation: model.newConversation, onDeleteAll: model.deleteLocalMemory)
-            case .crew: CrewSheet()
-            case .portal: PortalSheet()
-            case .settings: SettingsSheet(model: model)
-            case .typed: TypedChatSheet(model: model)
+            case .menu:
+                MenuSheet(
+                    onChat: { model.activeSheet = .typed },
+                    onMemory: { model.activeSheet = .memory },
+                    onCrew: { model.activeSheet = .crew },
+                    onPortal: { model.activeSheet = .portal },
+                    onPrivacy: { model.activeSheet = .privacy },
+                    onSettings: { model.activeSheet = .settings }
+                )
+            case .memory:
+                MemorySheet(
+                    memoryStore: model.memoryStore,
+                    conversations: model.conversations,
+                    memoryEnabled: model.memoryEnabled,
+                    onAddMemory: { selectedMemoryEntry = nil; model.activeSheet = .ledgerEntry },
+                    onOpenEntry: { entry in selectedMemoryEntry = entry; model.activeSheet = .ledgerEntry },
+                    onOpenChat: { model.activeSheet = .typed },
+                    onOpenPrivacy: { model.activeSheet = .privacy },
+                    onDeleteAll: model.deleteSavedMemory
+                )
+            case .ledgerEntry:
+                LedgerEntrySheet(
+                    entry: selectedMemoryEntry,
+                    memoryEnabled: model.memoryEnabled,
+                    onSave: { title, content in
+                        model.saveMemoryEntry(title: title, content: content, editingID: selectedMemoryEntry?.id)
+                    },
+                    onDelete: {
+                        if let entry = selectedMemoryEntry { model.deleteMemoryEntry(id: entry.id) }
+                    }
+                )
+            case .crew:
+                CrewSheet()
+            case .portal:
+                PortalSheet(
+                    model: model,
+                    onOpenChat: { model.activeSheet = .typed },
+                    onOpenMemory: { model.activeSheet = .memory },
+                    onOpenCrew: { model.activeSheet = .crew }
+                )
+            case .privacy:
+                PrivacyPermissionsSheet(model: model)
+            case .settings:
+                SettingsSheet(model: model)
+            case .typed:
+                TypedChatSheet(model: model)
             }
         }
         .task { await model.refreshConnection() }
@@ -117,6 +159,18 @@ struct AvatarView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Chyren status: \(model.stateLabel)")
 
+                Button {
+                    model.activeSheet = .menu
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(ChyrenTheme.ink)
+                        .padding(10)
+                        .background(ChyrenTheme.surface, in: Circle())
+                        .overlay(Circle().stroke(ChyrenTheme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open Chyren menu")
                 if model.isBusy || model.isRecording {
                     Button(action: model.interrupt) {
                         Image(systemName: "stop.circle.fill")
@@ -185,30 +239,23 @@ struct AvatarView: View {
     }
 
     private var navigation: some View {
-        HStack(spacing: 0) {
-            navButton("Memory", icon: "brain.head.profile", sheet: .memory)
-            navButton("Crew", icon: "person.3", sheet: .crew)
-            navButton("Portal", icon: "square.grid.2x2", sheet: .portal)
-            navButton("Settings", icon: "slider.horizontal.3", sheet: .settings)
-            navButton("Text", icon: "keyboard", sheet: .typed)
+        HStack {
+            Spacer()
+            Button {
+                model.activeSheet = .typed
+            } label: {
+                Label("Type instead", systemImage: "keyboard")
+                    .font(.custom("Geist", size: 12, relativeTo: .caption))
+                    .foregroundStyle(ChyrenTheme.ink)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(ChyrenTheme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(ChyrenTheme.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens typed chat as an alternative to speaking.")
+            Spacer()
         }
     }
 
-    private func navButton(_ title: String, icon: String, sheet: AppSheet) -> some View {
-        Button {
-            model.activeSheet = sheet
-        } label: {
-            VStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .medium))
-                Text(title)
-                    .font(.custom("Geist", size: 9, relativeTo: .caption2))
-            }
-            .foregroundStyle(ChyrenTheme.ink.opacity(0.72))
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
 }
