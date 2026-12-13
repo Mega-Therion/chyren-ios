@@ -691,7 +691,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             audioPlayer.prepareToPlay()
             player = audioPlayer
             resumingVideoAfterAudioFallback = true
-            spans = fallback.spans
+            spans = []
             activeSpanIndex = nil
             guard audioPlayer.play() else {
                 throw GatewayClientError.invalidAudio
@@ -970,6 +970,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         transitionVoice(to: .interrupted)
         videoSynthesisTask?.cancel()
         videoSynthesisTask = nil
+        resumingVideoAfterAudioFallback = false
         speechSynthesisTask?.cancel()
         speechSynthesisTask = nil
         turnTask?.cancel()
@@ -1126,6 +1127,21 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         guard player === self.player, activeSpeechOperationID == activeOperationID else { return }
+        if resumingVideoAfterAudioFallback {
+            resumingVideoAfterAudioFallback = false
+            self.player = nil
+            if let queue = speechVideoPlayer, queue.currentItem != nil || !queue.items().isEmpty {
+                queue.play()
+                state = .speaking
+                transitionVoice(to: .speaking)
+            } else if videoSynthesisFinished {
+                finishSpeech(expectedOperationID: activeOperationID)
+            } else {
+                state = .thinking
+                transitionVoice(to: .thinking)
+            }
+            return
+        }
         guard flag else {
             errorMessage = "Chyren's audio playback stopped unexpectedly."
             finishSpeech(expectedOperationID: activeOperationID)
