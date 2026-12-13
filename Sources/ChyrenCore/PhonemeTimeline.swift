@@ -18,6 +18,16 @@ public struct SpeechSpan: Codable, Equatable, Identifiable, Sendable {
         self.phoneme = phoneme
         self.word = word
     }
+
+    public func offset(by milliseconds: Double) -> SpeechSpan {
+        SpeechSpan(
+            startMs: startMs + milliseconds,
+            endMs: endMs + milliseconds,
+            mouth: mouth,
+            phoneme: phoneme,
+            word: word
+        )
+    }
 }
 
 /// Maps the playback clock to the server-produced phoneme graph. It deliberately
