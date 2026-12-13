@@ -122,6 +122,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         gatewayConnected = false
         outboxReconnectTask?.cancel()
         outboxReconnectTask = nil
+        outboxStore.clear()
+        syncOutboxCount()
         gatewayLabel = "Not paired"
         state = .offline
     }
