@@ -20,7 +20,7 @@ Last reviewed: 2026-12-13.
 
 ## Retention and deletion
 
-Deleting local memory removes only the local cache on this device. It does **not** delete the gateway's separate server-side conversation ledger. The gateway operator's retention and access policies apply to transcripts and chat requests. The iOS app does not currently expose a verified server-ledger deletion endpoint, so it does not claim remote deletion.
+Deleting saved memory removes only the explicit local ledger entries on this device. Clearing chat history removes only the separate local transcript cache. Neither action deletes the gateway's separate server-side conversation ledger. The gateway operator's retention and access policies apply to transcripts and chat requests. The iOS app does not currently expose a verified server-ledger deletion endpoint, so it does not claim remote deletion.
 
 Audio is not stored as a local conversation attachment; the temporary recording file is deleted after the transcription attempt. This client does not independently verify the gateway's upstream logging or retention configuration.
 
