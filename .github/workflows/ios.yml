@@ -37,3 +37,18 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/ChyrenDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+  design-source-archive:
+    name: Inspect and stage Stitch design source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the 22-screen source archive
+        run: unzip -l design/stitch_chyren_sovereign_companion_ui.zip
+      - name: Upload source archive for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: chyren-stitch-source
+          path: design/stitch_chyren_sovereign_companion_ui.zip
+          if-no-files-found: error
+          retention-days: 1
