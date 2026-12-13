@@ -38,6 +38,30 @@ final class PhonemeTimelineTests: XCTestCase {
         XCTAssertEqual(shifted.word, "Hello")
     }
 
+    func testNormalizedGraphWidthsReflectActualCueDurations() {
+        let short = SpeechSpan(startMs: 0, endMs: 50, mouth: "ah", phoneme: "AA", word: "a")
+        let long = SpeechSpan(startMs: 50, endMs: 250, mouth: "ee", phoneme: "IY", word: "long")
+        let shortBounds = PhonemeTimeline.normalizedBounds(for: short, timelineStartMs: 0, timelineEndMs: 250)
+        let longBounds = PhonemeTimeline.normalizedBounds(for: long, timelineStartMs: 0, timelineEndMs: 250)
+        XCTAssertEqual(shortBounds?.lowerBound, 0)
+        XCTAssertEqual(shortBounds?.upperBound, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(longBounds?.lowerBound, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(longBounds?.upperBound, 1, accuracy: 0.0001)
+    }
+
+    func testNormalizedGraphPreservesSilenceGaps() {
+        let cue = SpeechSpan(startMs: 100, endMs: 200, mouth: "ah", phoneme: "AA", word: "gap")
+        let bounds = PhonemeTimeline.normalizedBounds(for: cue, timelineStartMs: 0, timelineEndMs: 400)
+        XCTAssertEqual(bounds?.lowerBound, 0.25, accuracy: 0.0001)
+        XCTAssertEqual(bounds?.upperBound, 0.5, accuracy: 0.0001)
+    }
+
+    func testNormalizedGraphRejectsInvalidTimelineAndOutOfRangeCue() {
+        let cue = SpeechSpan(startMs: 10, endMs: 20, mouth: "ah", phoneme: "AA", word: "bad")
+        XCTAssertNil(PhonemeTimeline.normalizedBounds(for: cue, timelineStartMs: 10, timelineEndMs: 10))
+        XCTAssertNil(PhonemeTimeline.normalizedBounds(for: cue, timelineStartMs: 0, timelineEndMs: 15))
+    }
+
     func testSpeechChunksRespectGatewayAndFirstChunkLimits() {
         let source = String(repeating: "A calm voice follows the audio clock. ", count: 18)
         let chunks = SpeechTextChunker.split(source)
