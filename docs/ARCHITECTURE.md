@@ -9,7 +9,7 @@
 - `GatewayClient` speaks only the existing mobile-gateway contract. It stores no provider keys.
 - `SecureTokenStore` stores the paired-device token in Keychain.
 - `ConversationStore` keeps device-local chat history in UserDefaults; `MemoryStore` keeps a separate opt-in ledger containing only explicitly saved notes/replies. The client never automatically copies conversation turns into saved memory.
-- `OutboxStore` persists typed messages while the gateway is unreachable. A foreground-only 30-second reconnect monitor and app-activation check retry delivery; queued messages drain only after the paired gateway is reachable.
+- `OutboxStore` persists typed messages with their original gateway URL while the gateway is unreachable. A foreground-only 30-second reconnect monitor and app-activation check retry delivery; queued messages drain only when the paired gateway is reachable and the URL still matches. Changing gateways cannot silently redirect queued user text.
 - The combined JSON export includes chat history, saved memory and pending outbox messages; the user can delete saved memory and chat history/outbox separately.
 - `ChyrenCore` contains platform-independent speech chunking and phoneme timeline logic, covered by Swift Package tests.
 
