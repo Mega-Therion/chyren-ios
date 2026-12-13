@@ -18,7 +18,7 @@ struct ChatHomeSheet: View {
                 }
                 Section("Prompts") {
                     promptRow("Outline a decision", prompt: "Help me outline a decision. Clarify the goal, options, constraints, and trade-offs.")
-                    promptRow("Review saved memory", prompt: "Review my saved local memory and help me identify the most relevant context.")
+                    promptRow("Organize notes", prompt: "Help me organize the notes I paste here into clear themes, decisions, and next actions.")
                     promptRow("Summarize notes", prompt: "Help me summarize the notes I provide into clear points and next actions.")
                 }
                 Section("Recent conversations") {
