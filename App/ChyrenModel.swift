@@ -300,7 +300,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         defer { try? FileManager.default.removeItem(at: url) }
         do {
             let data = try Data(contentsOf: url)
-            let transcript = try await withStageTimeout(seconds: 20, stage: "STT final") {
+            let transcript = try await withStageTimeout(seconds: VoiceStageDeadline.sttFinal.seconds, stage: "STT final") {
                 try await self.gateway.transcribe(audio: data)
             }
             try Task.checkCancellation()
@@ -309,7 +309,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             lastUserText = transcript
             conversations.append(role: "user", text: transcript, to: activeConversationID)
             captionText = transcript
-            let reply = try await withStageTimeout(seconds: 45, stage: "gateway response") {
+            let reply = try await withStageTimeout(seconds: VoiceStageDeadline.gatewayReply.seconds, stage: "gateway response") {
                 try await self.gateway.chat(transcript, threadId: self.activeConversationID)
             }
             try Task.checkCancellation()
@@ -340,7 +340,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         conversations.append(role: "user", text: text, to: conversationID)
         captionText = "Thinking…"
         do {
-            let reply = try await withStageTimeout(seconds: 45, stage: "gateway response") {
+            let reply = try await withStageTimeout(seconds: VoiceStageDeadline.gatewayReply.seconds, stage: "gateway response") {
                 try await self.gateway.chat(text, threadId: conversationID)
             }
             try Task.checkCancellation()
@@ -658,7 +658,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         for (index, chunk) in chunks.enumerated() {
             do {
                 try Task.checkCancellation()
-                let clip = try await withStageTimeout(seconds: 25, stage: "lip-sync video render") {
+                let clip = try await withStageTimeout(seconds: VoiceStageDeadline.videoChunk.seconds, stage: "lip-sync video render") {
                     try await self.gateway.speakVideo(chunk, voice: "af_heart")
                 }
                 try Task.checkCancellation()
@@ -721,7 +721,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         }
 
         do {
-            let firstVideo = try await withStageTimeout(seconds: 2, stage: "first lip-sync video") {
+            let firstVideo = try await withStageTimeout(seconds: VoiceStageDeadline.firstVideo.seconds, stage: "first lip-sync video") {
                 try await self.gateway.speakVideo(firstVideoChunk, voice: "af_heart")
             }
             try Task.checkCancellation()
@@ -747,7 +747,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         do {
             let chunks = SpeechTextChunker.split(text)
             guard let firstChunk = chunks.first else { throw GatewayClientError.emptyAnswer }
-            let firstClip = try await withStageTimeout(seconds: 12, stage: "first speech audio") {
+            let firstClip = try await withStageTimeout(seconds: VoiceStageDeadline.firstAudio.seconds, stage: "first speech audio") {
                 try await self.gateway.speak(firstChunk)
             }
             try Task.checkCancellation()
@@ -796,7 +796,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         do {
             for chunk in chunks {
                 try Task.checkCancellation()
-                let clip = try await withStageTimeout(seconds: 15, stage: "speech synthesis") {
+                let clip = try await withStageTimeout(seconds: VoiceStageDeadline.audioChunk.seconds, stage: "speech synthesis") {
                     try await self.gateway.speak(chunk)
                 }
                 try Task.checkCancellation()
