@@ -2,6 +2,7 @@ import SwiftUI
 import LocalAuthentication
 
 @main
+@MainActor
 struct ChyrenApp: App {
     @StateObject private var model: ChyrenModel
     @AppStorage("chyren.ai-disclosure-seen.v1") private var hasSeenDisclosure = false
@@ -10,7 +11,11 @@ struct ChyrenApp: App {
     @State private var isUnlocked = false
     @State private var lockError: String?
 
-    init(model: ChyrenModel = ChyrenModel()) {
+    init() {
+        _model = StateObject(wrappedValue: ChyrenModel())
+    }
+
+    init(model: ChyrenModel) {
         _model = StateObject(wrappedValue: model)
     }
 
