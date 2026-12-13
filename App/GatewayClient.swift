@@ -15,7 +15,7 @@ struct GatewayHealth: Decodable {
     let ok: Bool
 }
 
-struct ChatReply: Decodable {
+struct ChatReply: Decodable, Sendable {
     let answer: String?
     let response: String?
     let threadId: String?
@@ -28,7 +28,7 @@ struct ChatReply: Decodable {
     }
 }
 
-struct TicketInfo: Decodable {
+struct TicketInfo: Decodable, Sendable {
     let id: String?
     let state: String?
     let reason: String?
@@ -42,7 +42,7 @@ private struct TicketResult: Decodable {
     let text: String?
 }
 private struct TranscriptionReply: Decodable { let text: String }
-struct SpeechClip: Decodable {
+struct SpeechClip: Decodable, Sendable {
     let text: String
     let audioBase64: String
     let sampleRate: Int
@@ -53,7 +53,7 @@ struct SpeechClip: Decodable {
     let voice: String?
 }
 
-struct SpeechVideoClip: Decodable {
+struct SpeechVideoClip: Decodable, Sendable {
     let text: String
     let videoBase64: String
     let videoMimeType: String
