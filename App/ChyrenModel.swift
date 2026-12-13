@@ -57,6 +57,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var videoItemObserver: NSObjectProtocol?
     private var videoTimeObserver: Any?
     private var videoItemFiles: [ObjectIdentifier: URL] = [:]
+    private var videoFallbackAudio: [ObjectIdentifier: SpeechAudioSegment] = [:]
+    private var videoStatusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+    private var resumingVideoAfterAudioFallback = false
     private var videoSynthesisFinished = false
     private var pendingAudioFallbackChunks: [String]?
     private var videoPlaybackOffsetMs = 0.0
@@ -566,6 +569,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private func removeQueuedVideoFiles() {
         for url in videoItemFiles.values { try? FileManager.default.removeItem(at: url) }
         videoItemFiles.removeAll()
+        videoFallbackAudio.removeAll()
+        videoStatusObservations.removeAll()
     }
 
     private func installVideoEndObserver(for turnID: UInt64) {
@@ -602,7 +607,17 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         try audioSession.setActive(true)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-speech-\(UUID().uuidString).mp4")
         try data.write(to: url, options: .atomic)
+        guard let audioData = Data(base64Encoded: clip.audioBase64), !audioData.isEmpty else {
+            try? FileManager.default.removeItem(at: url)
+            throw GatewayClientError.invalidAudio
+        }
         let item = AVPlayerItem(url: url)
+        let itemID = ObjectIdentifier(item)
+        videoFallbackAudio[itemID] = SpeechAudioSegment(data: audioData, spans: cues, durationMs: clip.durationMs)
+        videoStatusObservations[itemID] = item.observe(\.status, options: [.initial, .new]) { [weak self] observedItem, _ in
+            guard observedItem.status == .failed else { return }
+            Task { @MainActor [weak self] in self?.handleVideoPlaybackFailure(observedItem, turnID: turnID) }
+        }
         let queue = speechVideoPlayer ?? AVQueuePlayer()
         queue.actionAtItemEnd = .advance
         queue.insert(item, after: nil)
@@ -625,7 +640,10 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     private func handleVideoItemEnded(_ item: AVPlayerItem, turnID: UInt64) {
-        if let url = videoItemFiles.removeValue(forKey: ObjectIdentifier(item)) {
+        let itemID = ObjectIdentifier(item)
+        videoStatusObservations.removeValue(forKey: itemID)
+        videoFallbackAudio.removeValue(forKey: itemID)
+        if let url = videoItemFiles.removeValue(forKey: itemID) {
             try? FileManager.default.removeItem(at: url)
         }
         guard operationGate.accepts(turnID), let queue = speechVideoPlayer,
@@ -650,6 +668,44 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         } else {
             state = .thinking
             transitionVoice(to: .thinking)
+        }
+    }
+
+    private func handleVideoPlaybackFailure(_ item: AVPlayerItem, turnID: UInt64) {
+        let itemID = ObjectIdentifier(item)
+        guard operationGate.accepts(turnID),
+              let fallback = videoFallbackAudio.removeValue(forKey: itemID),
+              let queue = speechVideoPlayer else { return }
+        forcePortraitFallback = true
+        voiceLogger.error("turn=\(turnID, privacy: .public) stage=video_decode_failed; same_audio_portrait_fallback=true")
+        videoStatusObservations.removeValue(forKey: itemID)
+        if let url = videoItemFiles.removeValue(forKey: itemID) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        queue.pause()
+        if queue.currentItem === item { queue.advanceToNextItem() }
+
+        do {
+            let audioPlayer = try AVAudioPlayer(data: fallback.data)
+            audioPlayer.delegate = self
+            audioPlayer.prepareToPlay()
+            player = audioPlayer
+            resumingVideoAfterAudioFallback = true
+            spans = fallback.spans
+            activeSpanIndex = nil
+            guard audioPlayer.play() else {
+                throw GatewayClientError.invalidAudio
+            }
+            state = .speaking
+            transitionVoice(to: .speaking)
+        } catch {
+            resumingVideoAfterAudioFallback = false
+            errorMessage = "Lip-sync video and its paired audio fallback could not play. The canonical portrait is shown."
+            queue.pause()
+            queue.removeAllItems()
+            speechVideoPlayer = nil
+            state = .offline
+            transitionVoice(to: .error)
         }
     }
 
@@ -888,6 +944,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             queue.removeAllItems()
         }
         speechVideoPlayer = nil
+        resumingVideoAfterAudioFallback = false
         removeQueuedVideoFiles()
         videoSynthesisTask?.cancel()
         videoSynthesisTask = nil
@@ -934,6 +991,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
             queue.removeAllItems()
         }
         speechVideoPlayer = nil
+        resumingVideoAfterAudioFallback = false
         removeQueuedVideoFiles()
         videoSynthesisFinished = false
         pendingAudioFallbackChunks = nil
