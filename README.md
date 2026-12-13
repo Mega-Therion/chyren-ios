@@ -1,4 +1,48 @@
-# Chyren iOS
-Official Chyren iOS app. Avatar-first, voice-controlled, intuitive — her living portrait is the main UI, like Muse's.
-Dark void / gold / cyan. Honest states only: no fake progress, no fake metrics, no invented replies.
-Status: design converged (Stitch, 22 screens), SwiftUI skeleton, builder dispatched. Not yet App Store submitted.
+# Chyren for iOS
+
+A native SwiftUI, avatar-first client for the existing Chyren gateway. The app uses the locked canonical portrait/video assets, a full-screen portrait experience, push-to-talk voice input, local Whisper transcription through the gateway, Chyren chat, and Kokoro `af_heart` speech output with a synchronized phoneme timeline.
+
+## Requirements
+
+- macOS with Xcode 16 or later for the iOS app.
+- iOS 17 or later.
+- Swift 5.9 or later for the portable core package.
+- A reachable Chyren mobile gateway and a one-time pairing code.
+
+## Build
+
+```bash
+swift test
+swift scripts/generate_app_icon.swift "$PWD"
+xcodebuild -project Chyren.xcodeproj -scheme Chyren \
+  -destination 'generic/platform=iOS Simulator' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+The Xcode target also runs the canonical portrait app-icon generator before asset-catalog compilation. The icon is derived from `assets/canonical/Portrait_subject_looking_at_camera_33a59cd1_2K.jpg`; no substitute portrait is used.
+
+## Pair the app
+
+1. On the Chyren gateway, run the existing pairing-code command: `npm run pair`.
+2. Open Chyren iOS → Settings → enter the gateway URL and one-time code → Pair with Chyren.
+3. The device token is stored in the iOS Keychain. Provider credentials remain on the gateway.
+
+The default gateway URL is `https://mega.tail66dca4.ts.net`. Change it in Settings if your deployment uses another HTTPS endpoint. HTTP is accepted only for localhost development.
+
+## Voice flow
+
+- Press and hold to record; the microphone indicator appears only while the visible state is **Listening**.
+- Release to send. A recording is capped at 90 seconds and uploaded as M4A to `POST /speech/transcribe`.
+- The transcript is sent to `POST /api/chat` with the existing voice style and thread ID.
+- Kokoro speech is requested from `POST /speech/speak`. Short-first chunks let playback begin while later chunks are synthesized.
+- Server-supplied word/phoneme spans are aligned to the actual `AVAudioPlayer` playback clock. The graph is a timing visualization; the bundled video is a looped canonical portrait, not a per-phoneme face-rig.
+
+See [Architecture](docs/ARCHITECTURE.md), [Voice timing](docs/VOICE_TIMING_INTEGRATION.md), [Privacy](docs/PRIVACY.md), and [App Store readiness](docs/APP_STORE.md).
+
+## Privacy boundaries
+
+Voice capture is user-initiated and foreground-only. The app keeps a device-local transcript cache with export/delete controls. The gateway maintains a separate server-side ledger; deleting local memory does not erase that remote ledger. Pair only with a gateway you trust.
+
+## Release status
+
+This is a development build. The repository includes a native Xcode project, CI build/test workflow, app icon generation from the canonical portrait, and first-run AI disclosure. It has **not** been built on a Mac or tested on a physical iPhone in this environment, and it has not been submitted to TestFlight or the App Store. See the remaining release gates in [APP_STORE.md](docs/APP_STORE.md).
