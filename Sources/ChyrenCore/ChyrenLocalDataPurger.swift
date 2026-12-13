@@ -1,7 +1,11 @@
 import Foundation
 
+public enum ChyrenLocalDataPurgeError: Error, Equatable {
+    case couldNotRemoveProtectedStores([String])
+}
+
 /// Shared clear-all implementation so the local-data deletion path is portable and testable.
-/// Store objects still clear their published in-memory arrays before this file/cache sweep.
+/// Store objects clear their published in-memory arrays before this file/cache sweep.
 public enum ChyrenLocalDataPurger {
     public static let protectedStoreKeys = [
         "chyren.local-memory.v1",
@@ -19,8 +23,9 @@ public enum ChyrenLocalDataPurger {
         fileManager: FileManager = .default,
         clearCaches: () -> Void
     ) throws -> [URL] {
-        for key in protectedStoreKeys {
-            fileStore.removeData(forKey: key)
+        let failedKeys = protectedStoreKeys.filter { !fileStore.removeData(forKey: $0) }
+        guard failedKeys.isEmpty else {
+            throw ChyrenLocalDataPurgeError.couldNotRemoveProtectedStores(failedKeys)
         }
         clearCaches()
         return try ChyrenTemporaryFilePurger.removeOwnedFiles(in: temporaryDirectory, fileManager: fileManager)
