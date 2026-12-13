@@ -138,7 +138,7 @@ final class ProtectedLocalStoreTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = ProtectedLocalStore(directoryURL: directory)
 
-        try store.saveData(Data("[{\\"content\\":\\"explicitly saved note\\"}]".utf8), forKey: "chyren.local-memory.v1")
+        try store.saveData(Data(#"[{"content":"explicitly saved note"}]"#.utf8), forKey: "chyren.local-memory.v1")
         XCTAssertTrue(LocalMemoryConsentPolicy.apply(newValue: false) {
             store.removeData(forKey: "chyren.local-memory.v1")
         })
