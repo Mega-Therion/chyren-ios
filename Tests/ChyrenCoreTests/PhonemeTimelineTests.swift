@@ -29,6 +29,15 @@ final class PhonemeTimelineTests: XCTestCase {
         XCTAssertEqual(PhonemeTimeline.validated(input), spans)
     }
 
+    func testOffsetsPreserveShapeAndShiftBothEdges() {
+        let shifted = spans[0].offset(by: 125.5)
+        XCTAssertEqual(shifted.startMs, 125.5)
+        XCTAssertEqual(shifted.endMs, 205.5)
+        XCTAssertEqual(shifted.mouth, "ah")
+        XCTAssertEqual(shifted.phoneme, "AA")
+        XCTAssertEqual(shifted.word, "Hello")
+    }
+
     func testCodableMatchesGatewayFieldNames() throws {
         let data = try JSONEncoder().encode(spans[0])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
