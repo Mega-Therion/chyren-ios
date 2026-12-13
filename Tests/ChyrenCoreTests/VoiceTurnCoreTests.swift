@@ -3,11 +3,21 @@ import XCTest
 
 private actor DelayedVoiceResponse {
     private var continuation: CheckedContinuation<UInt64, Never>?
+    private var readyContinuation: CheckedContinuation<Void, Never>?
+    private var isReady = false
 
     func wait() async -> UInt64 {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
+            isReady = true
+            readyContinuation?.resume()
+            readyContinuation = nil
         }
+    }
+
+    func waitUntilReady() async {
+        guard !isReady else { return }
+        await withCheckedContinuation { readyContinuation = $0 }
     }
 
     func complete(_ token: UInt64) {
@@ -64,7 +74,7 @@ final class VoiceTurnCoreTests: XCTestCase {
         let old = gate.begin()
         let response = DelayedVoiceResponse()
         let work = Task { await response.wait() }
-        await Task.yield() // The simulated network call is now suspended.
+        await response.waitUntilReady() // The simulated network call is now suspended.
         gate.invalidate()
         let new = gate.begin()
         await response.complete(old) // The old response arrives after the new turn began.
