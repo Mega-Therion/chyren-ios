@@ -600,10 +600,14 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         videoTimeObserver = queue.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.025, preferredTimescale: 600), queue: .main
         ) { [weak self] time in
-            guard let self, self.operationGate.accepts(turnID), time.seconds.isFinite else { return }
-            let absoluteMs = self.videoPlaybackOffsetMs + time.seconds * 1_000
-            self.activeSpanIndex = PhonemeTimeline.activeIndex(in: self.spans, at: absoluteMs)
-            if queue.timeControlStatus == .playing { self.markLatency(.audibleStart, turnID: turnID) }
+            Task { @MainActor [weak self] in
+                guard let self, self.operationGate.accepts(turnID), time.seconds.isFinite else { return }
+                let absoluteMs = self.videoPlaybackOffsetMs + time.seconds * 1_000
+                self.activeSpanIndex = PhonemeTimeline.activeIndex(in: self.spans, at: absoluteMs)
+                if self.speechVideoPlayer?.timeControlStatus == .playing {
+                    self.markLatency(.audibleStart, turnID: turnID)
+                }
+            }
         }
     }
 
