@@ -18,13 +18,16 @@ public struct OutboxMessage: Codable, Equatable, Identifiable, Sendable {
 }
 
 /// Typed messages queued locally while the paired gateway is unreachable.
+/// The queue is stored in a Data Protection file, not UserDefaults.
 @MainActor
 public final class OutboxStore: ObservableObject {
     @Published public private(set) var pending: [OutboxMessage] = []
     private let key = "chyren.local.outbox.v1"
+    private let fileStore: ProtectedLocalStore
 
-    public init() {
-        if let data = UserDefaults.standard.data(forKey: key),
+    public init(fileStore: ProtectedLocalStore = .shared) {
+        self.fileStore = fileStore
+        if let data = fileStore.loadData(forKey: key),
            let decoded = try? JSONDecoder().decode([OutboxMessage].self, from: data) {
             pending = decoded.sorted { $0.createdAt < $1.createdAt }
         }
@@ -47,15 +50,15 @@ public final class OutboxStore: ObservableObject {
 
     public func clear() {
         pending.removeAll()
-        UserDefaults.standard.removeObject(forKey: key)
+        fileStore.removeData(forKey: key)
     }
 
     private func persist() {
         guard !pending.isEmpty else {
-            UserDefaults.standard.removeObject(forKey: key)
+            fileStore.removeData(forKey: key)
             return
         }
         guard let data = try? JSONEncoder().encode(pending) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+        try? fileStore.saveData(data, forKey: key)
     }
 }
