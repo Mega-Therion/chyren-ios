@@ -14,7 +14,7 @@ private struct SpeechAudioSegment {
 }
 
 @MainActor
-final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAudioRecorderDelegate {
+final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlayerDelegate, @preconcurrency AVAudioRecorderDelegate {
     @Published var state: AvatarState
     @Published var isRecording = false
     @Published var gatewayConnected = false
