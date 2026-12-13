@@ -69,17 +69,17 @@ public final class ProtectedLocalStore {
 
     @discardableResult
     public func removeData(forKey key: String) -> Bool {
+        let url = fileURL(forKey: key)
         do {
-            let url = fileURL(forKey: key)
-            if fileManager.fileExists(atPath: url.path) {
-                try fileManager.removeItem(at: url)
-            }
-            guard !fileManager.fileExists(atPath: url.path) else { return false }
-            defaults.removeObject(forKey: key)
-            return defaults.object(forKey: key) == nil
+            try fileManager.removeItem(at: url)
+        } catch let cocoa as CocoaError where cocoa.code == .fileNoSuchFile {
+            // Already absent is a successful idempotent deletion.
         } catch {
             return false
         }
+        guard !fileManager.fileExists(atPath: url.path) else { return false }
+        defaults.removeObject(forKey: key)
+        return defaults.object(forKey: key) == nil
     }
 
     public func removeAll() {
@@ -123,6 +123,10 @@ public final class ProtectedLocalStore {
     private func applyProtection(to url: URL) throws {
         #if os(iOS)
         try fileManager.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        var protectedURL = url
+        try protectedURL.setResourceValues(resourceValues)
         #endif
     }
 }
