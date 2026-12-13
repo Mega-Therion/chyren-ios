@@ -201,9 +201,10 @@ private struct MeetChyrenView: View {
                     Button("How privacy works") { showPrivacy = true }
                         .font(.custom("Geist", size: 13, relativeTo: .footnote))
                         .foregroundStyle(ChyrenTheme.cyan)
-                    Link("Read the full privacy policy", destination: URL(string: "https://github.com/Mega-Therion/chyren-ios/blob/main/docs/PRIVACY.md")!)
+                    Text("Production privacy-policy link is not configured yet. The publisher must provide the final public privacy-policy URL before release.")
                         .font(.custom("Geist", size: 12, relativeTo: .footnote))
-                        .foregroundStyle(ChyrenTheme.muted)
+                        .foregroundStyle(ChyrenTheme.warning)
+                        .multilineTextAlignment(.center)
                     Spacer(minLength: 24)
                 }
                 .padding(.horizontal, 28)
