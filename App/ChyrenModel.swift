@@ -16,9 +16,6 @@ private struct SpeechAudioSegment {
 
 @MainActor
 final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlayerDelegate, @preconcurrency AVAudioRecorderDelegate {
-    private static let maximumQueuedVideoClips = 3
-    private static let maximumQueuedVideoBytes = 24 * 1024 * 1024
-
     @Published var state: AvatarState
     @Published var isRecording = false
     @Published var gatewayConnected = false
@@ -620,8 +617,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         let audioSession = AVAudioSession.sharedInstance()
         try audioSession.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
         try audioSession.setActive(true)
-        guard videoItemFiles.count < Self.maximumQueuedVideoClips,
-              queuedVideoBytes + data.count <= Self.maximumQueuedVideoBytes else {
+        guard AvatarVideoBudget.canQueue(
+            clipCount: videoItemFiles.count,
+            queuedBytes: queuedVideoBytes,
+            newClipBytes: data.count
+        ) else {
             throw GatewayClientError.stageTimeout("video queue memory budget")
         }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("chyren-speech-\(UUID().uuidString).mp4")
