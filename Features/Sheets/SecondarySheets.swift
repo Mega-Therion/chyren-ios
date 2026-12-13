@@ -4,6 +4,7 @@ import UIKit
 struct MemorySheet: View {
     @ObservedObject var memoryStore: MemoryStore
     @ObservedObject var conversations: ConversationStore
+    @ObservedObject var outboxStore: OutboxStore
     let memoryEnabled: Bool
     let onAddMemory: () -> Void
     let onOpenEntry: (LocalMemoryEntry) -> Void
@@ -33,7 +34,7 @@ struct MemorySheet: View {
                         Label("Open chat", systemImage: "text.bubble")
                     }
                     Button {
-                        do { exportURL = try conversations.exportURL(memoryEntries: memoryStore.entries) }
+                        do { exportURL = try conversations.exportURL(memoryEntries: memoryStore.entries, pendingOutbox: outboxStore.pending) }
                         catch { exportURL = nil }
                     } label: {
                         Label("Prepare all-data JSON export", systemImage: "square.and.arrow.up")
@@ -271,7 +272,7 @@ struct PrivacyPermissionsSheet: View {
                         get: { model.memoryEnabled },
                         set: { model.setMemoryEnabled($0) }
                     ))
-                    Text("Off by default. Only entries you explicitly add or save from a reply enter the local ledger.")
+                    Text("Off by default. Only entries you explicitly add or save from a reply enter the local ledger. Turning it off prevents new saves; existing entries remain until you delete them.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
