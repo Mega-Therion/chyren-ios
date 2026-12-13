@@ -13,7 +13,40 @@ struct ChyrenApp: App {
     @State private var privacyShieldVisible = false
 
     init() {
+#if CHYREN_UI_TESTING
+        let arguments = Set(ProcessInfo.processInfo.arguments)
+        if arguments.contains("--ui-testing") || arguments.contains("--ui-testing-unconfigured") {
+            UserDefaults.standard.set(true, forKey: "chyren.ai-disclosure-seen.v1")
+            UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
+            let conversations = ConversationStore()
+            _ = conversations.deleteAll()
+            let outbox = OutboxStore()
+            _ = outbox.clear()
+            let memory = MemoryStore()
+            _ = memory.deleteAll()
+            let safety = LocalSafetyStore()
+            _ = safety.clear()
+            let gateway: GatewayServicing
+            if arguments.contains("--ui-testing-unconfigured") {
+                let client = GatewayClient()
+                client.baseURLString = ""
+                gateway = client
+            } else {
+                gateway = UITestGatewayService()
+            }
+            _model = StateObject(wrappedValue: ChyrenModel(
+                gateway: gateway,
+                conversations: conversations,
+                outboxStore: outbox,
+                memoryStore: memory,
+                safetyStore: safety
+            ))
+        } else {
+            _model = StateObject(wrappedValue: ChyrenModel())
+        }
+#else
         _model = StateObject(wrappedValue: ChyrenModel())
+#endif
     }
 
     init(model: ChyrenModel) {

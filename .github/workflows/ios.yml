@@ -7,32 +7,49 @@ on:
     branches: [main]
 
 concurrency:
-  group: chyren-ios-${{ github.ref }}
+  group: chyren-ios-ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-  core-tests:
+  portable-core:
     name: Portable core tests
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - name: Run Swift package tests
-        run: swift test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: swift --version
+      - name: Run core tests with warnings as errors and coverage
+        run: swift test --enable-code-coverage -Xswiftc -warnings-as-errors
+      - name: Capture resolved Swift dependencies
+        run: swift package show-dependencies > swift-dependencies.txt
+      - name: Upload portable coverage and dependency manifest
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: portable-coverage-and-dependencies
+          path: |
+            .build/debug/codecov/
+            swift-dependencies.txt
+          if-no-files-found: warn
+          retention-days: 14
 
-  ios-build:
+  ios-simulator-build:
     name: iOS simulator build
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Show Xcode version and simulator list
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
       - name: Generate canonical portrait app icon
         run: swift scripts/generate_app_icon.swift "$PWD"
-      - name: Build Chyren for iOS Simulator
+      - name: Build app and UI-test target
         run: |
           xcodebuild \
             -project Chyren.xcodeproj \
@@ -40,19 +57,88 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/ChyrenDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             build
+
+  ios-ui-integration:
+    name: iOS UI + mock-gateway integration tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Show Xcode and simulator availability
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+      - name: Generate canonical portrait app icon
+        run: swift scripts/generate_app_icon.swift "$PWD"
+      - name: Run UI and HTTP integration suites
+        run: |
+          xcodebuild test \
+            -project Chyren.xcodeproj \
+            -scheme Chyren \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=18.5' \
+            -derivedDataPath "$RUNNER_TEMP/ChyrenUITestDerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/Chyren-Round6.xcresult" \
+            -enableCodeCoverage YES \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Export XCTest summary and coverage
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/Chyren-Round6.xcresult" ]; then
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Chyren-Round6.xcresult" --format json > "$RUNNER_TEMP/test-summary.json" || true
+            xcrun xcresulttool get coverage --path "$RUNNER_TEMP/Chyren-Round6.xcresult" --format json > "$RUNNER_TEMP/coverage.json" || true
+          fi
+      - name: Upload XCTest result bundle and coverage
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: chyren-ios-ui-integration-xcresult
+          path: |
+            ${{ runner.temp }}/Chyren-Round6.xcresult
+            ${{ runner.temp }}/test-summary.json
+            ${{ runner.temp }}/coverage.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  secret-scan:
+    name: Secret scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Scan repository history for leaked secrets
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Review dependency changes for known vulnerabilities
+        uses: actions/dependency-review-action@ce3cf9537a52e8119d91fd484ab5b8a807627bf8 # v4.6.0
+        with:
+          fail-on-severity: high
 
   design-source-archive:
     name: Inspect and stage Stitch design source
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: List the 22-screen source archive
         run: unzip -l design/stitch_chyren_sovereign_companion_ui.zip
       - name: Upload source archive for review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: chyren-stitch-source
           path: design/stitch_chyren_sovereign_companion_ui.zip
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14

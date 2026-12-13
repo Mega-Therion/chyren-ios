@@ -7,6 +7,7 @@ struct MemorySheet: View {
     @ObservedObject var conversations: ConversationStore
     @ObservedObject var outboxStore: OutboxStore
     @ObservedObject var safetyStore: LocalSafetyStore
+    @Environment(\.dismiss) private var dismiss
     let memoryEnabled: Bool
     let onAddMemory: () -> Void
     let onOpenEntry: (LocalMemoryEntry) -> Void
@@ -124,7 +125,10 @@ struct MemorySheet: View {
             }
             .navigationTitle("Memory & Ledger")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
+            }
             .confirmationDialog("Delete all saved memories?", isPresented: $showDeleteAll, titleVisibility: .visible) {
                 Button("Delete saved memories", role: .destructive) { onDeleteAll() }
                 Button("Cancel", role: .cancel) {}
@@ -270,7 +274,13 @@ struct MenuSheet: View {
 
 struct PrivacyPermissionsSheet: View {
     @ObservedObject var model: ChyrenModel
+    @ObservedObject private var memoryStore: MemoryStore
     @Environment(\.dismiss) private var dismiss
+
+    init(model: ChyrenModel) {
+        self.model = model
+        self._memoryStore = ObservedObject(wrappedValue: model.memoryStore)
+    }
 
     var body: some View {
         NavigationStack {
@@ -297,6 +307,8 @@ struct PrivacyPermissionsSheet: View {
                         get: { model.memoryEnabled },
                         set: { model.setMemoryEnabled($0) }
                     ))
+                    Text("Saved memory entries: \(memoryStore.entries.count)")
+                        .accessibilityIdentifier("memory-entry-count")
                     Text("Off by default. When enabled, only notes you explicitly add or replies you explicitly save enter the protected, device-local memory ledger. Chyren does not automatically remember your chats. Turning memory off attempts to delete every saved memory entry on this iPhone; Chyren warns if it cannot verify removal. Entries do not expire automatically; they remain until you delete them, turn memory off, or clear local app data. This does not erase chat history or the gateway's separate server ledger.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

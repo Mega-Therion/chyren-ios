@@ -168,8 +168,16 @@ final class GatewayClient: GatewayServicing {
     static let defaultURL = ""
     private let urlKey = "chyren.gateway.url"
     private let session: URLSession
+    private let tokenProvider: () -> String?
+    private let tokenRevoker: () -> Void
 
-    init(session: URLSession? = nil) {
+    init(
+        session: URLSession? = nil,
+        tokenProvider: (() -> String?)? = nil,
+        tokenRevoker: (() -> Void)? = nil
+    ) {
+        self.tokenProvider = tokenProvider ?? { SecureTokenStore.read() }
+        self.tokenRevoker = tokenRevoker ?? { _ = SecureTokenStore.delete() }
         if let session {
             self.session = session
         } else {
@@ -337,7 +345,7 @@ final class GatewayClient: GatewayServicing {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if authenticated {
-            guard let token = SecureTokenStore.read(), !token.isEmpty else { throw GatewayClientError.unpaired }
+            guard let token = tokenProvider(), !token.isEmpty else { throw GatewayClientError.unpaired }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
@@ -345,7 +353,7 @@ final class GatewayClient: GatewayServicing {
         guard let http = response as? HTTPURLResponse else { throw GatewayClientError.http(0, "No HTTP response.") }
         guard (200..<300).contains(http.statusCode) else {
             if http.statusCode == 401 {
-                SecureTokenStore.delete()
+                tokenRevoker()
                 throw GatewayClientError.unauthorized
             }
             let failure = try? JSONDecoder().decode(GatewayFailure.self, from: data)
