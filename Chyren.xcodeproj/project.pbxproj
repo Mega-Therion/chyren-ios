@@ -34,6 +34,16 @@
     A00000000000000000000010 /* UITestGatewayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* UITestGatewayService.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+    A00000000000000000000008 /* ChyrenUITests Container Proxy */ = {
+      isa = PBXContainerItemProxy;
+      containerPortal = 000000000000000000000050;
+      proxyType = 1;
+      remoteGlobalIDString = 000000000000000000000046;
+      remoteInfo = Chyren;
+    };
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
     000000000000000000000002 /* ChyrenApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChyrenApp.swift; sourceTree = "<group>"; };
     000000000000000000000004 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
@@ -67,18 +77,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-    A00000000000000000000008 /* ChyrenUITests Container Proxy */ = {
-      isa = PBXContainerItemProxy;
-      containerPortal = 000000000000000000000050;
-      proxyType = 1;
-      remoteGlobalIDString = 000000000000000000000046;
-      remoteInfo = Chyren;
-    };
-    A00000000000000000000009 /* ChyrenUITests Target Dependency */ = {
-      isa = PBXTargetDependency;
-      target = 000000000000000000000046;
-      targetProxy = A00000000000000000000008;
-    };
     000000000000000000000035 /* Frameworks */ = {
       isa = PBXFrameworksBuildPhase;
       buildActionMask = 2147483647;
@@ -220,6 +218,14 @@
     };
 /* End PBXNativeTarget section */
 
+/* Begin PBXTargetDependency section */
+    A00000000000000000000009 /* ChyrenUITests Target Dependency */ = {
+      isa = PBXTargetDependency;
+      target = 000000000000000000000046;
+      targetProxy = A00000000000000000000008;
+    };
+/* End PBXTargetDependency section */
+
 /* Begin PBXProject section */
     000000000000000000000050 /* Project object */ = {
       isa = PBXProject;
@@ -287,7 +293,8 @@
         000000000000000000000063 /* VoiceTurnCore.swift in Sources */,
         000000000000000000000065 /* ProtectedLocalStore.swift in Sources */,
         000000000000000000000067 /* LocalSafetyStore.swift in Sources */,
-        000000000000000000000069 /* ChyrenLocalDataPurger.swift in Sources */
+        000000000000000000000069 /* ChyrenLocalDataPurger.swift in Sources */,
+        A00000000000000000000010 /* UITestGatewayService.swift in Sources */
       );
       runOnlyForDeploymentPostprocessing = 0;
     };

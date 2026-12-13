@@ -162,6 +162,7 @@ struct LedgerEntrySheet: View {
                 Section("Memory entry") {
                     TextField("Title", text: $title)
                     TextEditor(text: $content)
+                        .accessibilityIdentifier("memory-content")
                         .frame(minHeight: 180)
                 }
                 Section("Storage") {
@@ -275,11 +276,13 @@ struct MenuSheet: View {
 struct PrivacyPermissionsSheet: View {
     @ObservedObject var model: ChyrenModel
     @ObservedObject private var memoryStore: MemoryStore
+    @ObservedObject private var safetyStore: LocalSafetyStore
     @Environment(\.dismiss) private var dismiss
 
     init(model: ChyrenModel) {
         self.model = model
         self._memoryStore = ObservedObject(wrappedValue: model.memoryStore)
+        self._safetyStore = ObservedObject(wrappedValue: model.safetyStore)
     }
 
     var body: some View {
@@ -326,13 +329,17 @@ struct PrivacyPermissionsSheet: View {
                     Text("The paired gateway has no verified moderation-filter, report-submission, or service-level block response in this build. AI output filtering is not assured by this client; do not use it as an emergency or safety service.")
                         .font(.footnote)
                         .foregroundStyle(ChyrenTheme.warning)
-                    LabeledContent("Pending local report drafts", value: String(model.safetyStore.pendingReportCount))
-                    if model.safetyStore.pendingReports.isEmpty {
+                    Text("Pending local report drafts: \(safetyStore.pendingReportCount)")
+                        .accessibilityIdentifier("pending-report-count")
+                    Text("Locally blocked conversations: \(safetyStore.blockedConversationIDs.count)")
+                        .accessibilityIdentifier("local-block-count")
+                    LabeledContent("Pending local report drafts", value: String(safetyStore.pendingReportCount))
+                    if safetyStore.pendingReports.isEmpty {
                         Text("No local report drafts.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     } else {
-                        ForEach(model.safetyStore.pendingReports) { report in
+                        ForEach(safetyStore.pendingReports) { report in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(report.category).font(.subheadline.weight(.semibold))
                                 Text(report.messageSnapshot).font(.caption).lineLimit(3).privacySensitive()
@@ -346,8 +353,8 @@ struct PrivacyPermissionsSheet: View {
                             }
                         }
                     }
-                    if !model.safetyStore.blockedConversationIDs.isEmpty {
-                        ForEach(model.safetyStore.blockedConversationIDs.sorted(), id: \.self) { conversationID in
+                    if !safetyStore.blockedConversationIDs.isEmpty {
+                        ForEach(safetyStore.blockedConversationIDs.sorted(), id: \.self) { conversationID in
                             HStack {
                                 Text("Conversation \(conversationID.prefix(8))")
                                 Spacer()

@@ -56,7 +56,7 @@ final class ChyrenUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
         title.typeText("Round six purge fixture")
-        let editor = app.textViews.firstMatch
+        let editor = app.textViews["memory-content"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.tap()
         editor.typeText("This test note must be purged when memory is disabled.")
@@ -101,6 +101,12 @@ final class ChyrenUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "blocked locally")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Send message"].isEnabled)
+        XCTAssertEqual(app.buttons["Done"].exists, true)
+        app.buttons["Done"].tap()
+        app.buttons["Open Chyren menu"].tap()
+        app.buttons["Privacy & Permissions"].tap()
+        XCTAssertEqual(app.staticTexts["pending-report-count"].label, "Pending local report drafts: 1")
+        XCTAssertEqual(app.staticTexts["local-block-count"].label, "Locally blocked conversations: 1")
     }
 
     func testUnconfiguredGatewayExplainsPairingAndKeepsTypedFallback() {
@@ -263,7 +269,7 @@ final class GatewayClientIntegrationTests: XCTestCase {
             XCTFail("Expected HTTP 503.")
         } catch let error as GatewayClientError {
             if case .http(let status, _) = error { XCTAssertEqual(status, 503) }
-            else { XCTFail("Unexpected gateway error: \(error)")
+            else { XCTFail("Unexpected gateway error: \(error)") }
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
