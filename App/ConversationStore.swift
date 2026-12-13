@@ -100,10 +100,12 @@ final class ConversationStore: ObservableObject {
         persist()
     }
 
-    func deleteAll() {
+    @discardableResult
+    func deleteAll() -> Bool {
         conversations.removeAll()
-        fileStore.removeData(forKey: activeKey)
-        fileStore.removeData(forKey: key)
+        let activeRemoved = fileStore.removeData(forKey: activeKey)
+        let conversationsRemoved = fileStore.removeData(forKey: key)
+        return activeRemoved && conversationsRemoved
     }
 
     func exportURL(
