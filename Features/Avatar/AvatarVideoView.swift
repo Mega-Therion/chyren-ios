@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import UIKit
 
 @MainActor
 private final class AvatarVideoLoop: ObservableObject {
