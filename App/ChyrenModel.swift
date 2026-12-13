@@ -623,12 +623,19 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         queue.actionAtItemEnd = .advance
         queue.insert(item, after: nil)
         videoItemFiles[ObjectIdentifier(item)] = url
-        spans.append(contentsOf: cues.map { $0.offset(by: videoPlaybackOffsetMs) })
-        videoPlaybackOffsetMs += clip.durationMs
+        if !videoPlaybackDegraded {
+            spans.append(contentsOf: cues.map { $0.offset(by: videoPlaybackOffsetMs) })
+            videoPlaybackOffsetMs += clip.durationMs
+        } else {
+            spans = []
+            activeSpanIndex = nil
+        }
         speechVideoPlayer = queue
-        if !videoPlaybackDegraded { forcePortraitFallback = false }
+        if !videoPlaybackDegraded {
+            forcePortraitFallback = false
+            installVideoClock(for: queue, turnID: turnID)
+        }
         installVideoEndObserver(for: turnID)
-        installVideoClock(for: queue, turnID: turnID)
         queue.play()
         state = .speaking
         transitionVoice(to: .speaking)
@@ -636,7 +643,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func markAvatarFirstFrame() {
-        guard speechVideoPlayer != nil else { return }
+        guard speechVideoPlayer != nil, !videoPlaybackDegraded else { return }
         markLatency(.avatarFirstFrame, turnID: activeOperationID)
     }
 
@@ -679,6 +686,8 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
               let queue = speechVideoPlayer else { return }
         forcePortraitFallback = true
         videoPlaybackDegraded = true
+        spans = []
+        activeSpanIndex = nil
         voiceLogger.error("turn=\(turnID, privacy: .public) stage=video_decode_failed; same_audio_portrait_fallback=true")
         videoStatusObservations.removeValue(forKey: itemID)
         if let url = videoItemFiles.removeValue(forKey: itemID) {
