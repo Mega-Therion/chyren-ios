@@ -42,7 +42,7 @@ The app does not call an invented endpoint for remote deletion or reporting.
 - `swift test` runs the platform-independent core tests on Linux or macOS.
 - `xcodebuild -project Chyren.xcodeproj -scheme Chyren -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` builds the iOS target on macOS.
 - The build pre-step generates the 1024×1024 app icon from the canonical portrait before asset compilation; the CI workflow runs this pre-step automatically.
-- GitHub Actions runs portable Swift tests, stages the Stitch source archive for review, and builds the iOS target on a macOS runner. The workflow is configured for pushes to the feature branch and PRs targeting main.
+- GitHub Actions runs portable Swift tests, stages the Stitch source archive for review, and builds the iOS target on a macOS runner. The workflow runs for pushes to `safa/**` and `main`, plus PRs targeting `main`; concurrency cancels superseded runs for the same ref.
 
 ## Explicit boundaries
 
