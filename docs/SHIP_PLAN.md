@@ -43,7 +43,7 @@
 | Gate | Internal TestFlight | External TestFlight | App Store submission |
 |---|---|---|---|
 | CI / tests | 100% passing; no skipped required suite; exact current head green | 100% passing on merged commit and release candidate | 100% passing; release tag CI green |
-| Automated counts | 36 portable core + 6 UI + 10 mock HTTP integration tests (52 expected) | Same or higher; zero quarantined failures | Same or higher; no waived failures without owner sign-off |
+| Automated counts | 36 portable core + 6 UI + 11 mock HTTP integration tests (53 expected) | Same or higher; zero quarantined failures | Same or higher; no waived failures without owner sign-off |
 | Time-to-first-audio (recording release to audible) | p50 <=10 s; p95 <=25 s over >=20 device turns | p50 <=8 s; p95 <=20 s over >=50 turns | p50 <=5 s; p95 <=12 s over >=100 turns |
 | First usable avatar frame | Static canonical frame p50 <=1 s, p95 <=2 s | Same | Same |
 | Whole-MP4 behavior | Fall back to audio/still portrait within 2 s when video is late | Same; animated MP4 p50 <=8 s / p95 <=20 s or ship explicitly as still-avatar audio mode | Same; no live lip-sync claim unless measured animated-frame gate passes |
