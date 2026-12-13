@@ -666,7 +666,7 @@ struct SettingsSheet: View {
 
     private var voiceSection: some View {
         Section("Voice") {
-            LabeledContent("Speech output", value: "Kokoro · af_heart")
+            LabeledContent("Requested speech voice", value: "af_heart · gateway attestation required")
             LabeledContent("Speech input", value: "Whisper via paired gateway")
             LabeledContent("Interaction", value: "Press and hold")
             LabeledContent("Microphone", value: model.microphonePermissionLabel)
