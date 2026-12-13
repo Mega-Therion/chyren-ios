@@ -1,0 +1,6 @@
+.DS_Store
+DerivedData/
+*.xcuserstate
+*.xccheckout
+xcuserdata/
+Assets.xcassets/AppIcon.appiconset/AppIcon.png
