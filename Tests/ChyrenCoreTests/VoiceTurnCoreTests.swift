@@ -132,6 +132,15 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertFalse(AvatarVideoBudget.canQueue(clipCount: 0, queuedBytes: 0, newClipBytes: 24 * 1024 * 1024 + 1))
     }
 
+    func testGatewayModerationDispositionWithholdsUnknownAndNonAllowedStates() {
+        XCTAssertFalse(GatewaySafetyDispositionPolicy.shouldWithhold(nil))
+        XCTAssertFalse(GatewaySafetyDispositionPolicy.shouldWithhold("allowed"))
+        XCTAssertFalse(GatewaySafetyDispositionPolicy.shouldWithhold(" ALLOWED "))
+        XCTAssertTrue(GatewaySafetyDispositionPolicy.shouldWithhold("blocked"))
+        XCTAssertTrue(GatewaySafetyDispositionPolicy.shouldWithhold("review"))
+        XCTAssertTrue(GatewaySafetyDispositionPolicy.shouldWithhold("unknown"))
+    }
+
     func testVideoFailureAndReduceMotionAlwaysChooseCanonicalPortrait() {
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: false, reduceMotion: false, playbackFailed: true), .canonicalPortrait)
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: true, playbackFailed: false), .canonicalPortrait)
