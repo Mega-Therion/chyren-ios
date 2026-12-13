@@ -56,6 +56,9 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     private var activeSpeechOperationID: UUID?
 
     var activeConversationID: String { conversations.ensureActiveConversationID() }
+    var outboxTargetsCurrentGateway: Bool {
+        !outboxStore.pending.isEmpty && outboxStore.pending.allSatisfy { $0.gatewayBaseURL == gateway.baseURLString }
+    }
     var canRetryOutbox: Bool {
         guard gatewayConnected, let first = outboxStore.pending.first else { return false }
         return first.gatewayBaseURL == gateway.baseURLString
