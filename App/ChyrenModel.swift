@@ -1195,10 +1195,11 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         captionText = "Saved to your local memory ledger."
     }
 
-    func saveMemoryEntry(title: String, content: String, editingID: String? = nil) {
+    @discardableResult
+    func saveMemoryEntry(title: String, content: String, editingID: String? = nil) -> Bool {
         guard memoryEnabled else {
             errorMessage = "Enable local memory in Privacy & Permissions before saving."
-            return
+            return false
         }
         let saved: Bool
         if let editingID {
@@ -1209,10 +1210,20 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
         guard saved else {
             errorMessage = "The memory entry could not be saved to protected local storage."
             captionText = "Memory save failed; the prior saved entry was kept."
-            return
+            return false
         }
         errorMessage = nil
         captionText = "Saved to your local memory ledger."
+        return true
+    }
+
+    func deleteLocalReportDraft(id: String) {
+        guard safetyStore.removeReport(id: id) else {
+            errorMessage = "The local report draft could not be deleted from protected storage."
+            return
+        }
+        errorMessage = nil
+        captionText = "The local report draft was deleted. No server report had been submitted."
     }
 
     func deleteMemoryEntry(id: String) {
