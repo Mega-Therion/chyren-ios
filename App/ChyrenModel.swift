@@ -1183,14 +1183,12 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func setMemoryEnabled(_ enabled: Bool) {
-        if LocalMemoryConsentPolicy.mustPurgeExistingEntries(newValue: enabled) {
-            guard memoryStore.deleteAll() else {
-                memoryEnabled = false
-                UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
-                errorMessage = "Memory is off for new saves, but Chyren could not verify deletion of the existing protected memory file. Retry or use Delete ALL local Chyren data."
-                captionText = "Memory deletion is incomplete."
-                return
-            }
+        guard LocalMemoryConsentPolicy.apply(newValue: enabled, deleteExisting: { memoryStore.deleteAll() }) else {
+            memoryEnabled = false
+            UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
+            errorMessage = "Memory is off for new saves, but Chyren could not verify deletion of the existing protected memory file. Retry or use Delete ALL local Chyren data."
+            captionText = "Memory deletion is incomplete."
+            return
         }
         memoryEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "chyren.memory.enabled")
