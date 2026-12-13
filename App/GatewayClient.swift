@@ -46,7 +46,7 @@ struct SpeechClip: Decodable {
     let text: String
     let audioBase64: String
     let sampleRate: Int
-    let durationMs: Int
+    let durationMs: Double
     let spans: [SpeechSpan]
 }
 private struct GatewayFailure: Decodable { let error: String? }
