@@ -129,7 +129,7 @@ final class ChyrenModel: NSObject, ObservableObject, @preconcurrency AVAudioPlay
     }
 
     func beginPushToTalk() {
-        guard !isRecording, !isBusy else { return }
+        guard !isRecording, !isBusy, !pushToTalkHeld else { return }
         pushToTalkHeld = true
         guard gatewayConnected, gateway.isPaired else {
             errorMessage = "Pair this device with the Chyren gateway in Settings before speaking."
