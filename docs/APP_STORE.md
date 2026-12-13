@@ -9,7 +9,7 @@
 - First-run AI disclosure, microphone purpose string, privacy manifest, Keychain pairing token, and HTTPS gateway validation.
 - Voice input, Whisper transcription, chat request, Kokoro speech queue, captions, and timed phoneme graph.
 - Local memory is disabled by default and stores only user-approved notes or replies; chat history is a separate local cache. Combined JSON export and separate deletion controls are provided.
-- Meet Chyren onboarding, menu, chat-home prompts/recent conversations, typed chat, memory ledger entries, privacy controls, and honest Crew/Portal integration boundaries.
+- Meet Chyren onboarding, optional Face ID/Touch ID/passcode app lock, menu, chat-home prompts/recent conversations, typed chat, explicit memory ledger entries, persistent offline outbox, privacy controls, and honest Crew/Portal integration boundaries.
 - VoiceOver labels, scalable fonts, and Reduce Motion behavior.
 - CI workflow for portable Swift tests and macOS Xcode simulator builds.
 
@@ -30,7 +30,7 @@
 3. **Content reporting and moderation:** No verified report/block endpoint was found in the current gateway contract. Decide and implement an appropriate report/safety path before commercial release; do not fake a client-side success.
 4. **Privacy labels:** Complete App Store Connect privacy disclosures for audio data, conversation content, and paired-device identifier, confirming the deployed gateway's actual retention and access behavior.
 5. **Screenshots and metadata:** Capture genuine simulator/device screenshots for the required iPhone sizes, confirm category, age rating, description, and support/privacy URLs.
-6. **Design-source parity:** The 22-screen Stitch export is present at `design/stitch_chyren_sovereign_companion_ui.zip` and is being inspected. Full screen-by-screen parity remains open until that review is complete.
+6. **Design-source parity:** The 22-screen Stitch archive has been extracted and reviewed, and its screens are mapped in DESIGN.md. Native SwiftUI flow coverage is documented; pixel-level simulator/device comparison and final screenshot capture remain open.
 7. **Owner approval:** No TestFlight upload, App Store submission, purchase setup, or paid service activation is authorized by this task.
 
-The Stitch archive has been extracted and reviewed. The native app now implements the core avatar, chat, memory, privacy, menu, and workspace flows. Some Stitch screens are release/process artifacts rather than in-app screens, and crew member administration remains unavailable because the current mobile gateway exposes no verified invite/member API. The repository is not represented as App Store-approved or submission-ready until the release gates above are closed.
+The Stitch archive has been extracted and reviewed. The native app maps all 22 source screens to app flows or release documentation; crew member detail remains unavailable because the current mobile gateway exposes no verified invite/member API. Visual pixel parity is not claimed until simulator/device screenshots are compared. The repository is not represented as App Store-approved or submission-ready until the release gates above are closed.
