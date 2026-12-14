@@ -142,16 +142,23 @@ struct LedgerEntrySheet: View {
     let memoryEnabled: Bool
     let onSave: (String, String) -> Bool
     let onDelete: () -> Bool
-    @Environment(\.dismiss) private var dismiss
+    let onReturnToLedger: () -> Void
     @State private var title: String
     @State private var content: String
     @State private var showDelete = false
 
-    init(entry: LocalMemoryEntry?, memoryEnabled: Bool, onSave: @escaping (String, String) -> Bool, onDelete: @escaping () -> Bool) {
+    init(
+        entry: LocalMemoryEntry?,
+        memoryEnabled: Bool,
+        onSave: @escaping (String, String) -> Bool,
+        onDelete: @escaping () -> Bool,
+        onReturnToLedger: @escaping () -> Void
+    ) {
         self.entry = entry
         self.memoryEnabled = memoryEnabled
         self.onSave = onSave
         self.onDelete = onDelete
+        self.onReturnToLedger = onReturnToLedger
         _title = State(initialValue: entry?.title ?? "")
         _content = State(initialValue: entry?.content ?? "")
     }
@@ -197,18 +204,18 @@ struct LedgerEntrySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel", action: onReturnToLedger)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
-                        if onSave(title, content) { dismiss() }
+                        if onSave(title, content) { onReturnToLedger() }
                     }
                     .disabled(!memoryEnabled || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .confirmationDialog("Delete this saved memory?", isPresented: $showDelete, titleVisibility: .visible) {
                 Button("Delete entry", role: .destructive) {
-                    if onDelete() { dismiss() }
+                    if onDelete() { onReturnToLedger() }
                 }
                 Button("Cancel", role: .cancel) {}
             }
@@ -311,6 +318,7 @@ struct PrivacyPermissionsSheet: View {
                         get: { model.memoryEnabled },
                         set: { model.setMemoryEnabled($0) }
                     ))
+                    .toggleStyle(.switch)
                     .accessibilityIdentifier("local-memory-toggle")
                     Text("Saved memory entries: \(memoryStore.entries.count)")
                         .accessibilityIdentifier("memory-entry-count")
