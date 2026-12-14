@@ -40,9 +40,14 @@ final class ChyrenUITests: XCTestCase {
         let app = launch()
         app.buttons["Open Chyren menu"].tap()
         app.buttons["Privacy & Permissions"].tap()
-        let memoryToggle = app.switches["Enable local memory"]
+        let memoryToggle = app.switches["local-memory-toggle"]
         XCTAssertTrue(memoryToggle.waitForExistence(timeout: 5))
-        if (memoryToggle.value as? String) != "1" { memoryToggle.tap() }
+        if (memoryToggle.value as? String) != "1" {
+            memoryToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let enabledPredicate = NSPredicate(format: "value == %@", "1")
+        expectation(for: enabledPredicate, evaluatedWith: memoryToggle)
+        waitForExpectations(timeout: 8)
         XCTAssertEqual(memoryToggle.value as? String, "1")
 
         app.buttons["Done"].tap()
@@ -65,11 +70,18 @@ final class ChyrenUITests: XCTestCase {
 
         app.buttons["Open Chyren menu"].tap()
         app.buttons["Privacy & Permissions"].tap()
-        let disable = app.switches["Enable local memory"]
+        let disable = app.switches["local-memory-toggle"]
         XCTAssertTrue(disable.waitForExistence(timeout: 5))
-        if (disable.value as? String) == "1" { disable.tap() }
+        if (disable.value as? String) == "1" {
+            disable.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let disabledPredicate = NSPredicate(format: "value == %@", "0")
+        expectation(for: disabledPredicate, evaluatedWith: disable)
+        waitForExpectations(timeout: 8)
         XCTAssertEqual(disable.value as? String, "0")
-        XCTAssertEqual(app.staticTexts["memory-entry-count"].label, "Saved memory entries: 0")
+        let entryCount = app.descendants(matching: .any).matching(identifier: "memory-entry-count").firstMatch
+        XCTAssertTrue(entryCount.waitForExistence(timeout: 5))
+        XCTAssertEqual(entryCount.label, "Saved memory entries: 0")
     }
 
     func testReportAndLocalBlockControlsAreHonestAndUsable() {
@@ -104,8 +116,12 @@ final class ChyrenUITests: XCTestCase {
         app.buttons["Done"].tap()
         app.buttons["Open Chyren menu"].tap()
         app.buttons["Privacy & Permissions"].tap()
-        XCTAssertEqual(app.staticTexts["pending-report-count"].label, "Pending local report drafts: 1")
-        XCTAssertEqual(app.staticTexts["local-block-count"].label, "Locally blocked conversations: 1")
+        let reportCount = app.descendants(matching: .any).matching(identifier: "pending-report-count").firstMatch
+        let blockCount = app.descendants(matching: .any).matching(identifier: "local-block-count").firstMatch
+        XCTAssertTrue(reportCount.waitForExistence(timeout: 10))
+        XCTAssertTrue(blockCount.waitForExistence(timeout: 10))
+        XCTAssertEqual(reportCount.label, "Pending local report drafts: 1")
+        XCTAssertEqual(blockCount.label, "Locally blocked conversations: 1")
     }
 
     func testUnconfiguredGatewayExplainsPairingAndKeepsTypedFallback() {

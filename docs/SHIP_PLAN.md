@@ -6,7 +6,7 @@
 
 | Workstream | State | Evidence / next gate |
 |---|---|---|
-| Chyren iOS PR #1 | IN DRAFT PR | [Draft PR #1](https://github.com/Mega-Therion/chyren-ios/pull/1), branch safa/blk3131-avatar-first-ios. The app and Round 6 additions are not merged or shipped. New exact-head CI is pending verification. |
+| Chyren iOS PR #1 | IN DRAFT PR / CI FIXES IN PROGRESS | [Draft PR #1](https://github.com/Mega-Therion/chyren-ios/pull/1), branch safa/blk3131-avatar-first-ios. The AVFoundation delegate isolation build fix is committed. Exact-head run [49187738510](https://github.com/Mega-Therion/chyren-ios/actions/runs/49187738510) at `5d42d71f8f4b1b933ad60b5f95362ea65213e858` passed simulator build, portable core 37/37 and gateway integration 11/11, but failed 2 of 6 UI test methods (memory-toggle interaction and report/block counter navigation). Fixes are being validated on the next exact head. PR remains draft/open/unmerged. |
 | Gateway Chyren PR #399 | IN DRAFT PR | [Draft PR #399](https://github.com/Mega-Therion/Chyren/pull/399), head b2780c0d94201513d594e50c60846a5c770ef9cf. Seven-commit explicit Kokoro af_heart contract. Draft/open/unmerged; source tests are not deployment proof. |
 | Production deployment of gateway PR #399 | BLOCKED | No production deploy SHA, health receipt or production speech attestation is established in the checked PR record. Gateway operator must deploy after review and attach endpoint evidence. |
 | Internal TestFlight | NOT STARTED / BLOCKED | The manual workflow is code-only until owner Apple and URL inputs exist. No archive, upload or TestFlight processing has been performed. |
@@ -43,7 +43,7 @@
 | Gate | Internal TestFlight | External TestFlight | App Store submission |
 |---|---|---|---|
 | CI / tests | 100% passing; no skipped required suite; exact current head green | 100% passing on merged commit and release candidate | 100% passing; release tag CI green |
-| Automated counts | 36 portable core + 6 UI + 11 mock HTTP integration tests (53 expected) | Same or higher; zero quarantined failures | Same or higher; no waived failures without owner sign-off |
+| Automated counts | 37 portable core + 6 UI + 11 mock HTTP integration tests (54 expected) | Same or higher; zero quarantined failures | Same or higher; no waived failures without owner sign-off |
 | Time-to-first-audio (recording release to audible) | p50 <=10 s; p95 <=25 s over >=20 device turns | p50 <=8 s; p95 <=20 s over >=50 turns | p50 <=5 s; p95 <=12 s over >=100 turns |
 | First usable avatar frame | Static canonical frame p50 <=1 s, p95 <=2 s | Same | Same |
 | Whole-MP4 behavior | Fall back to audio/still portrait within 2 s when video is late | Same; animated MP4 p50 <=8 s / p95 <=20 s or ship explicitly as still-avatar audio mode | Same; no live lip-sync claim unless measured animated-frame gate passes |

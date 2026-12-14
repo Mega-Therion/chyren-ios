@@ -311,6 +311,7 @@ struct PrivacyPermissionsSheet: View {
                         get: { model.memoryEnabled },
                         set: { model.setMemoryEnabled($0) }
                     ))
+                    .accessibilityIdentifier("local-memory-toggle")
                     Text("Saved memory entries: \(memoryStore.entries.count)")
                         .accessibilityIdentifier("memory-entry-count")
                     Text("Off by default. When enabled, only notes you explicitly add or replies you explicitly save enter the protected, device-local memory ledger. Chyren does not automatically remember your chats. Turning memory off attempts to delete every saved memory entry on this iPhone; Chyren warns if it cannot verify removal. Entries do not expire automatically; they remain until you delete them, turn memory off, or clear local app data. This does not erase chat history or the gateway's separate server ledger.")
@@ -331,8 +332,12 @@ struct PrivacyPermissionsSheet: View {
                         .font(.footnote)
                         .foregroundStyle(ChyrenTheme.warning)
                     Text("Pending local report drafts: \(safetyStore.pendingReportCount)")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Pending local report drafts: \(safetyStore.pendingReportCount)")
                         .accessibilityIdentifier("pending-report-count")
                     Text("Locally blocked conversations: \(safetyStore.blockedConversationIDs.count)")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Locally blocked conversations: \(safetyStore.blockedConversationIDs.count)")
                         .accessibilityIdentifier("local-block-count")
                     LabeledContent("Pending local report drafts", value: String(safetyStore.pendingReportCount))
                     if safetyStore.pendingReports.isEmpty {
