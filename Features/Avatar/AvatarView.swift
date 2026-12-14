@@ -162,7 +162,8 @@ struct AvatarView: View {
                         guard let entry = selectedMemoryEntry else { return false }
                         let deleted = model.deleteMemoryEntry(id: entry.id)
                         return deleted
-                    }
+                    },
+                    onReturnToLedger: { model.activeSheet = .memory }
                 )
             case .crew:
                 CrewSheet()
