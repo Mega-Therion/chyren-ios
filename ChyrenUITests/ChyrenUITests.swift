@@ -139,11 +139,9 @@ final class ChyrenUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Privacy & Permissions"].waitForExistence(timeout: 8))
         let reportCount = app.descendants(matching: .any).matching(identifier: "pending-report-count").firstMatch
         let blockCount = app.descendants(matching: .any).matching(identifier: "local-block-count").firstMatch
-        let privacyForm = app.collectionViews.firstMatch
-        XCTAssertTrue(privacyForm.waitForExistence(timeout: 5))
-        for _ in 0..<4 {
+        for _ in 0..<5 {
             if reportCount.exists && blockCount.exists { break }
-            privacyForm.swipeUp()
+            app.swipeUp()
         }
         XCTAssertTrue(reportCount.waitForExistence(timeout: 5))
         XCTAssertTrue(blockCount.waitForExistence(timeout: 5))
