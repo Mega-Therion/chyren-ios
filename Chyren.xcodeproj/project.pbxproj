@@ -32,10 +32,19 @@
     A00000000000000000000001 /* ChyrenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000004 /* ChyrenUITests.swift */; };
     A00000000000000000000002 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A00000000000000000000005 /* XCTest.framework */; };
     A00000000000000000000010 /* UITestGatewayService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000011 /* UITestGatewayService.swift */; };
+    B00000000000000000000001 /* GatewayClientIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* GatewayClientIntegrationTests.swift */; };
+    B0000000000000000000000E /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A00000000000000000000005 /* XCTest.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
     A00000000000000000000008 /* ChyrenUITests Container Proxy */ = {
+      isa = PBXContainerItemProxy;
+      containerPortal = 000000000000000000000050;
+      proxyType = 1;
+      remoteGlobalIDString = 000000000000000000000046;
+      remoteInfo = Chyren;
+    };
+    B00000000000000000000008 /* ChyrenTests Container Proxy */ = {
       isa = PBXContainerItemProxy;
       containerPortal = 000000000000000000000050;
       proxyType = 1;
@@ -74,6 +83,8 @@
     A00000000000000000000004 /* ChyrenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChyrenUITests.swift; sourceTree = "<group>"; };
     A00000000000000000000011 /* UITestGatewayService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestGatewayService.swift; sourceTree = "<group>"; };
     A00000000000000000000005 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT; };
+    B00000000000000000000003 /* ChyrenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChyrenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+    B00000000000000000000002 /* GatewayClientIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayClientIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -87,6 +98,12 @@
       isa = PBXFrameworksBuildPhase;
       buildActionMask = 2147483647;
       files = (A00000000000000000000002 /* XCTest.framework in Frameworks */);
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+    B00000000000000000000004 /* ChyrenTests Frameworks */ = {
+      isa = PBXFrameworksBuildPhase;
+      buildActionMask = 2147483647;
+      files = (B0000000000000000000000E /* XCTest.framework in Frameworks */);
       runOnlyForDeploymentPostprocessing = 0;
     };
 /* End PBXFrameworksBuildPhase section */
@@ -104,6 +121,7 @@
         000000000000000000000033 /* Info.plist */,
         000000000000000000000032 /* PrivacyInfo.xcprivacy */,
         A00000000000000000000006 /* ChyrenUITests */,
+        B0000000000000000000000D /* ChyrenTests */,
         000000000000000000000040 /* Products */
       );
       sourceTree = "<group>";
@@ -181,9 +199,15 @@
       path = ChyrenUITests;
       sourceTree = "<group>";
     };
+    B0000000000000000000000D /* ChyrenTests */ = {
+      isa = PBXGroup;
+      children = (B00000000000000000000002 /* GatewayClientIntegrationTests.swift */);
+      path = ChyrenTests;
+      sourceTree = "<group>";
+    };
     000000000000000000000040 /* Products */ = {
       isa = PBXGroup;
-      children = (000000000000000000000034 /* Chyren.app */, A00000000000000000000003 /* ChyrenUITests.xctest */);
+      children = (000000000000000000000034 /* Chyren.app */, A00000000000000000000003 /* ChyrenUITests.xctest */, B00000000000000000000003 /* ChyrenTests.xctest */);
       name = Products;
       sourceTree = "<group>";
     };
@@ -216,6 +240,17 @@
       productReference = A00000000000000000000003 /* ChyrenUITests.xctest */;
       productType = "com.apple.product-type.bundle.ui-testing";
     };
+    B00000000000000000000007 /* ChyrenTests */ = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = B0000000000000000000000C /* Build configuration list for PBXNativeTarget "ChyrenTests" */;
+      buildPhases = (B00000000000000000000004 /* Frameworks */, B00000000000000000000005 /* Sources */, B00000000000000000000006 /* Resources */);
+      buildRules = ();
+      dependencies = (B00000000000000000000009 /* ChyrenTests Target Dependency */);
+      name = ChyrenTests;
+      productName = ChyrenTests;
+      productReference = B00000000000000000000003 /* ChyrenTests.xctest */;
+      productType = "com.apple.product-type.bundle.unit-test";
+    };
 /* End PBXNativeTarget section */
 
 /* Begin PBXTargetDependency section */
@@ -223,6 +258,11 @@
       isa = PBXTargetDependency;
       target = 000000000000000000000046;
       targetProxy = A00000000000000000000008;
+    };
+    B00000000000000000000009 /* ChyrenTests Target Dependency */ = {
+      isa = PBXTargetDependency;
+      target = 000000000000000000000046;
+      targetProxy = B00000000000000000000008;
     };
 /* End PBXTargetDependency section */
 
@@ -235,6 +275,7 @@
         TargetAttributes = {
           000000000000000000000046 = {CreatedOnToolsVersion = 16.0; };
           A00000000000000000000007 = {CreatedOnToolsVersion = 16.0; TestTargetID = 000000000000000000000046; };
+          B00000000000000000000007 = {CreatedOnToolsVersion = 16.0; TestTargetID = 000000000000000000000046; };
         };
       };
       buildConfigurationList = 000000000000000000000051 /* Build configuration list for PBXProject "Chyren" */;
@@ -263,6 +304,12 @@
       runOnlyForDeploymentPostprocessing = 0;
     };
     A0000000000000000000000C /* ChyrenUITests Resources */ = {
+      isa = PBXResourcesBuildPhase;
+      buildActionMask = 2147483647;
+      files = ();
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+    B00000000000000000000006 /* ChyrenTests Resources */ = {
       isa = PBXResourcesBuildPhase;
       buildActionMask = 2147483647;
       files = ();
@@ -302,6 +349,12 @@
       isa = PBXSourcesBuildPhase;
       buildActionMask = 2147483647;
       files = (A00000000000000000000001 /* ChyrenUITests.swift in Sources */);
+      runOnlyForDeploymentPostprocessing = 0;
+    };
+    B00000000000000000000005 /* ChyrenTests Sources */ = {
+      isa = PBXSourcesBuildPhase;
+      buildActionMask = 2147483647;
+      files = (B00000000000000000000001 /* GatewayClientIntegrationTests.swift in Sources */);
       runOnlyForDeploymentPostprocessing = 0;
     };
 /* End PBXSourcesBuildPhase section */
@@ -408,6 +461,40 @@
       };
       name = Release;
     };
+    B0000000000000000000000A /* ChyrenTests Debug */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        BUNDLE_LOADER = "$(TEST_HOST)";
+        GENERATE_INFOPLIST_FILE = YES;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        PRODUCT_BUNDLE_IDENTIFIER = com.megatherion.chyren.tests;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SDKROOT = iphoneos;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SWIFT_VERSION = 5.0;
+        TARGETED_DEVICE_FAMILY = 1;
+        TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Chyren.app/Chyren";
+        TEST_TARGET_NAME = Chyren;
+      };
+      name = Debug;
+    };
+    B0000000000000000000000B /* ChyrenTests Release */ = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        BUNDLE_LOADER = "$(TEST_HOST)";
+        GENERATE_INFOPLIST_FILE = YES;
+        IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+        PRODUCT_BUNDLE_IDENTIFIER = com.megatherion.chyren.tests;
+        PRODUCT_NAME = "$(TARGET_NAME)";
+        SDKROOT = iphoneos;
+        SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+        SWIFT_VERSION = 5.0;
+        TARGETED_DEVICE_FAMILY = 1;
+        TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Chyren.app/Chyren";
+        TEST_TARGET_NAME = Chyren;
+      };
+      name = Release;
+    };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -432,6 +519,12 @@
     A0000000000000000000000F /* ChyrenUITests Configuration List */ = {
       isa = XCConfigurationList;
       buildConfigurations = (A0000000000000000000000D /* Debug */, A0000000000000000000000E /* Release */);
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = Release;
+    };
+    B0000000000000000000000C /* ChyrenTests Configuration List */ = {
+      isa = XCConfigurationList;
+      buildConfigurations = (B0000000000000000000000A /* Debug */, B0000000000000000000000B /* Release */);
       defaultConfigurationIsVisible = 0;
       defaultConfigurationName = Release;
     };
