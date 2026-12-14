@@ -1410,8 +1410,29 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         }
     }
 
-    func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-        guard recorder === self.recorder, isRecording else { return }
+    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        let recorderID = ObjectIdentifier(recorder)
+        let successfully = flag
+
+        Task { @MainActor [weak self, recorderID, successfully] in
+            self?.handleAudioRecorderDidFinishRecording(
+                recorderID: recorderID,
+                successfully: successfully
+            )
+        }
+    }
+
+    private func handleAudioRecorderDidFinishRecording(
+        recorderID: ObjectIdentifier,
+        successfully flag: Bool
+    ) {
+        let currentRecorderID = recorder.map { ObjectIdentifier($0) }
+        guard AudioDelegateCompletionGuard.shouldHandleRecorder(
+            completedRecorderID: recorderID,
+            currentRecorderID: currentRecorderID,
+            isRecording: isRecording
+        ) else { return }
+
         if flag {
             endPushToTalk()
         } else {
@@ -1427,8 +1448,33 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         }
     }
 
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        guard player === self.player, activeSpeechOperationID == activeOperationID else { return }
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let playerID = ObjectIdentifier(player)
+        let playerDuration = player.duration
+        let successfully = flag
+
+        Task { @MainActor [weak self, playerID, playerDuration, successfully] in
+            self?.handleAudioPlayerDidFinishPlaying(
+                playerID: playerID,
+                duration: playerDuration,
+                successfully: successfully
+            )
+        }
+    }
+
+    private func handleAudioPlayerDidFinishPlaying(
+        playerID: ObjectIdentifier,
+        duration: Double,
+        successfully flag: Bool
+    ) {
+        let currentPlayerID = player.map { ObjectIdentifier($0) }
+        guard AudioDelegateCompletionGuard.shouldHandlePlayer(
+            completedPlayerID: playerID,
+            currentPlayerID: currentPlayerID,
+            completionOperationID: activeSpeechOperationID,
+            currentOperationID: activeOperationID
+        ) else { return }
+
         if resumingVideoAfterAudioFallback {
             resumingVideoAfterAudioFallback = false
             self.player = nil
@@ -1454,7 +1500,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         let fallbackDuration = speechQueue.indices.contains(currentSpeechSegment)
             ? speechQueue[currentSpeechSegment].durationMs
             : 0
-        playbackOffsetMs += player.duration > 0 ? player.duration * 1000 : fallbackDuration
+        playbackOffsetMs += duration > 0 ? duration * 1000 : fallbackDuration
         currentSpeechSegment += 1
         self.player = nil
         do {

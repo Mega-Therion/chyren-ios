@@ -149,4 +149,56 @@ final class VoiceTurnCoreTests: XCTestCase {
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: false, playbackFailed: false, lowPowerMode: true), .canonicalPortrait)
         XCTAssertEqual(AvatarFallbackPolicy.surface(videoAvailable: true, reduceMotion: false, playbackFailed: false, thermalCritical: true), .canonicalPortrait)
     }
+    func testAudioDelegateCompletionGuardsRejectStaleCallbacksAndInterruptedTurns() {
+        let completedRecorder = NSObject()
+        let replacementRecorder = NSObject()
+        let completedPlayer = NSObject()
+        let replacementPlayer = NSObject()
+        let recorderID = ObjectIdentifier(completedRecorder)
+        let replacementRecorderID = ObjectIdentifier(replacementRecorder)
+        let playerID = ObjectIdentifier(completedPlayer)
+        let replacementPlayerID = ObjectIdentifier(replacementPlayer)
+
+        XCTAssertTrue(AudioDelegateCompletionGuard.shouldHandleRecorder(
+            completedRecorderID: recorderID,
+            currentRecorderID: recorderID,
+            isRecording: true
+        ))
+        XCTAssertFalse(AudioDelegateCompletionGuard.shouldHandleRecorder(
+            completedRecorderID: recorderID,
+            currentRecorderID: replacementRecorderID,
+            isRecording: true
+        ))
+        XCTAssertFalse(AudioDelegateCompletionGuard.shouldHandleRecorder(
+            completedRecorderID: recorderID,
+            currentRecorderID: recorderID,
+            isRecording: false
+        ))
+
+        XCTAssertTrue(AudioDelegateCompletionGuard.shouldHandlePlayer(
+            completedPlayerID: playerID,
+            currentPlayerID: playerID,
+            completionOperationID: 42,
+            currentOperationID: 42
+        ))
+        XCTAssertFalse(AudioDelegateCompletionGuard.shouldHandlePlayer(
+            completedPlayerID: playerID,
+            currentPlayerID: replacementPlayerID,
+            completionOperationID: 42,
+            currentOperationID: 42
+        ))
+        XCTAssertFalse(AudioDelegateCompletionGuard.shouldHandlePlayer(
+            completedPlayerID: playerID,
+            currentPlayerID: playerID,
+            completionOperationID: 41,
+            currentOperationID: 42
+        ))
+        XCTAssertFalse(AudioDelegateCompletionGuard.shouldHandlePlayer(
+            completedPlayerID: playerID,
+            currentPlayerID: playerID,
+            completionOperationID: nil,
+            currentOperationID: 42
+        ))
+    }
+
 }
