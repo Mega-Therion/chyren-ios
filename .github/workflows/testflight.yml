@@ -1,0 +1,136 @@
+name: Chyren iOS TestFlight (manual only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: "Owner-approved marketing version"
+        required: true
+        type: string
+        default: "1.0.0"
+      release_action:
+        description: "Build/archive only, or explicitly upload to TestFlight"
+        required: true
+        type: choice
+        options:
+          - BUILD_ONLY
+          - UPLOAD
+        default: BUILD_ONLY
+
+concurrency:
+  group: chyren-testflight-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    name: Validate signing, archive and export
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      IOS_BUNDLE_IDENTIFIER: ${{ secrets.IOS_BUNDLE_IDENTIFIER }}
+      ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+      ASC_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      ASC_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
+      PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
+      SUPPORT_URL: ${{ vars.SUPPORT_URL }}
+      PRODUCTION_GATEWAY_URL: ${{ vars.PRODUCTION_GATEWAY_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fail closed on missing or placeholder owner inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "${APPLE_TEAM_ID:-}" =~ ^[A-Z0-9]{10}$ ]] || fail "APPLE_TEAM_ID must be the real 10-character Apple Developer Team ID."
+          [[ "${IOS_BUNDLE_IDENTIFIER:-}" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || fail "IOS_BUNDLE_IDENTIFIER must be a real reverse-DNS bundle identifier."
+          [[ "${IOS_BUNDLE_IDENTIFIER}" != *placeholder* && "${IOS_BUNDLE_IDENTIFIER}" != *example* && "${IOS_BUNDLE_IDENTIFIER}" != *REPLACE* ]] || fail "IOS_BUNDLE_IDENTIFIER is a placeholder."
+          [[ "${ASC_APP_ID:-}" =~ ^[0-9]{6,}$ ]] || fail "ASC_APP_ID must be the numeric App Store Connect app ID."
+          [[ "${ASC_API_KEY_ID:-}" =~ ^[A-Za-z0-9]{10}$ ]] || fail "APP_STORE_CONNECT_API_KEY_ID is missing or malformed."
+          [[ "${ASC_API_ISSUER_ID:-}" =~ ^[0-9a-fA-F-]{36}$ ]] || fail "APP_STORE_CONNECT_ISSUER_ID is missing or malformed."
+          [[ "${ASC_API_PRIVATE_KEY:-}" == *"BEGIN PRIVATE KEY"* ]] || fail "APP_STORE_CONNECT_API_PRIVATE_KEY must contain the owner-provided .p8 private key."
+          [[ "${PRIVACY_POLICY_URL:-}" == https://* ]] || fail "PRIVACY_POLICY_URL must be the approved public HTTPS privacy policy."
+          [[ "${SUPPORT_URL:-}" == https://* ]] || fail "SUPPORT_URL must be the monitored public HTTPS support page."
+          [[ "${PRODUCTION_GATEWAY_URL:-}" == https://* ]] || fail "PRODUCTION_GATEWAY_URL must be the production HTTPS gateway."
+          for value in "${APPLE_TEAM_ID}" "${IOS_BUNDLE_IDENTIFIER}" "${ASC_APP_ID}" "${PRIVACY_POLICY_URL}" "${SUPPORT_URL}" "${PRODUCTION_GATEWAY_URL}"; do
+            [[ "$value" != *"YOUR_"* && "$value" != *"REPLACE_ME"* ]] || fail "A release input still contains a placeholder."
+          done
+          echo "Preflight passed. No upload has been performed."
+      - name: Configure App Store Connect API key for Xcode automatic signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s\n' "$ASC_API_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey${ASC_API_KEY_ID}.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey${ASC_API_KEY_ID}.p8"
+      - name: Resolve packages and archive with automatic App Store signing
+        shell: bash
+        env:
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          BUILD_NUMBER: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies -project Chyren.xcodeproj -scheme Chyren
+          xcodebuild archive \
+            -project Chyren.xcodeproj \
+            -scheme Chyren \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Chyren.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey${ASC_API_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_API_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_API_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_IDENTIFIER" \
+            CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Export App Store Connect IPA (no upload)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>destination</key><string>export</string>
+            <key>method</key><string>app-store-connect</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Chyren.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey${ASC_API_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_API_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_API_ISSUER_ID"
+      - name: Upload signed IPA and archive for owner review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: chyren-testflight-build-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/Chyren.xcarchive
+            ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - name: Explicit TestFlight upload (only on manual UPLOAD selection)
+        if: ${{ inputs.release_action == 'UPLOAD' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA="$(find "$RUNNER_TEMP/export" -maxdepth 1 -name '*.ipa' -print -quit)"
+          [[ -n "$IPA" ]] || { echo "::error::No exported IPA found."; exit 1; }
+          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID"
+      - name: Remove signing API key from runner
+        if: always()
+        run: rm -f "$HOME/.appstoreconnect/private_keys/AuthKey${ASC_API_KEY_ID}.p8"
