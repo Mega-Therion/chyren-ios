@@ -270,6 +270,7 @@ struct MenuSheet: View {
             }
             .padding(.vertical, 3)
         }
+        .accessibilityIdentifier(title)
     }
 }
 

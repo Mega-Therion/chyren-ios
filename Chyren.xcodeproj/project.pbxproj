@@ -287,7 +287,7 @@
       productRefGroup = 000000000000000000000040;
       projectDirPath = "";
       projectRoot = "";
-      targets = (000000000000000000000046 /* Chyren */, A00000000000000000000007 /* ChyrenUITests */);
+      targets = (000000000000000000000046 /* Chyren */, A00000000000000000000007 /* ChyrenUITests */, B00000000000000000000007 /* ChyrenTests */);
     };
 /* End PBXProject section */
 
