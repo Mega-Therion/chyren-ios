@@ -314,12 +314,19 @@ struct PrivacyPermissionsSheet: View {
                     LabeledContent("Notifications", value: "Not requested; no notification feature in this build")
                 }
                 Section("Local memory") {
-                    Toggle("Enable local memory", isOn: Binding(
-                        get: { model.memoryEnabled },
-                        set: { model.setMemoryEnabled($0) }
-                    ))
-                    .toggleStyle(.switch)
-                    .accessibilityIdentifier("local-memory-toggle")
+                    HStack(spacing: 12) {
+                        Text("Enable local memory")
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        Toggle("Enable local memory", isOn: Binding(
+                            get: { model.memoryEnabled },
+                            set: { model.setMemoryEnabled($0) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityLabel("Enable local memory")
+                        .accessibilityIdentifier("local-memory-toggle")
+                    }
                     Text("Saved memory entries: \(memoryStore.entries.count)")
                         .accessibilityIdentifier("memory-entry-count")
                     Text("Off by default. When enabled, only notes you explicitly add or replies you explicitly save enter the protected, device-local memory ledger. Chyren does not automatically remember your chats. Turning memory off attempts to delete every saved memory entry on this iPhone; Chyren warns if it cannot verify removal. Entries do not expire automatically; they remain until you delete them, turn memory off, or clear local app data. This does not erase chat history or the gateway's separate server ledger.")
