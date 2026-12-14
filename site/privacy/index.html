@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chyren — Privacy Policy</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem;
+         background: #0b0d10; color: #e8e6e1; line-height: 1.6; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.1rem; margin-top: 2rem;
+         border-bottom: 1px solid #2a2f36; padding-bottom: .3rem; }
+  a { color: #8fd0ff; } .meta { color: #9aa3ad; font-size: .9rem; }
+  code { background: #161a20; padding: .1em .35em; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Chyren — Privacy Policy</h1>
+<p class="meta">Effective date: <!-- EFFECTIVE_DATE -->December 14, 2026<!-- /EFFECTIVE_DATE -->.
+Chyren is an iOS app that connects to a Chyren gateway operated for you.
+This policy describes what the app does with data. It is written to match the
+app's actual behavior; the engineering record behind every claim is published
+in the app's source repository.</p>
+
+<h2>What the app collects</h2>
+<ul>
+  <li><strong>Microphone audio.</strong> Only when you press and hold the speak
+  control. Recordings are foreground-only, capped at 90 seconds, and sent over
+  HTTPS to your paired gateway for transcription. The local copy is deleted
+  after the transcription attempt, including on error or cancellation.</li>
+  <li><strong>Messages you send.</strong> Voice transcripts and typed messages
+  go to your paired gateway's chat endpoint. The gateway keeps its own server
+  conversation ledger; the app keeps a separate, protected local history.</li>
+  <li><strong>Device pairing token.</strong> A random token issued when you
+  pair the app to a gateway. It is stored in the iOS Keychain, device-only,
+  and sent only as authentication to your gateway.</li>
+  <li><strong>Saved memory (optional, off by default).</strong> Notes and
+  replies you explicitly choose to save stay on your device in protected
+  storage. They are not sent to the gateway unless you export or share them
+  yourself. Turning memory off deletes every saved entry immediately.</li>
+</ul>
+
+<h2>What the app does not do</h2>
+<ul>
+  <li>No advertising, analytics, or tracking SDKs. No cross-app tracking.</li>
+  <li>No sale of personal data.</li>
+  <li>No Chyren account system: there is no email/password signup. Pairing a
+  device is the only identity.</li>
+  <li>No location, contacts, photos, or other permissions beyond microphone
+  (on demand) and optional Face ID app lock.</li>
+</ul>
+
+<h2>Storage and security</h2>
+<ul>
+  <li>Local chat history, memory, queued messages, and report drafts live in
+  app-private files protected by iOS Data Protection
+  (<code>NSFileProtectionComplete</code>).</li>
+  <li>The pairing token lives in the Keychain with
+  <code>WhenUnlockedThisDeviceOnly</code> accessibility.</li>
+  <li>All gateway traffic requires HTTPS; the app ships no default gateway and
+  connects only to the address you pair it with.</li>
+  <li>If the gateway is unreachable, typed messages queue locally and are sent
+  only to the same gateway after reconnection — never redirected.</li>
+</ul>
+
+<h2>Retention and deletion</h2>
+<ul>
+  <li>Microphone recordings and generated video are temporary files, deleted
+  after use, interruption, or error.</li>
+  <li>Local data remains until you delete it: per-item delete, "clear all
+  local data" (which also removes the pairing token), or turning memory off.</li>
+  <li>Deleting local data does not delete the gateway's server-side
+  conversation ledger or processor copies; retention there is controlled by
+  the gateway operator.</li>
+  <li>You can export your local data (JSON/text) through the iOS share sheet;
+  once shared, the destination you chose controls it.</li>
+</ul>
+
+<h2>Safety reports</h2>
+<p>You can save a report draft about an assistant reply and locally mute a
+conversation. In the current build these stay on your device; the app tells
+you plainly that nothing was submitted remotely. If you want a response,
+contact support (below) — do not include sensitive personal information in a
+report.</p>
+
+<h2>Processors</h2>
+<p>Your paired gateway may use third-party processors for transcription,
+language models, and speech synthesis. The gateway operator's processor list,
+regions, and retention periods are published with the gateway's own
+operational documentation.</p>
+
+<h2>Children</h2>
+<p>Chyren is not directed at children under 13 and does not knowingly collect
+their data.</p>
+
+<h2>Changes</h2>
+<p>Material changes to this policy will be posted at this URL with a new
+effective date, and surfaced in the app where required.</p>
+
+<h2>Contact</h2>
+<p>Privacy questions and requests:
+<!-- PUBLISHER_CONTACT -->the publisher's public support channel (see the
+<a href="../support/">support page</a>)<!-- /PUBLISHER_CONTACT -->.</p>
+</body>
+</html>
