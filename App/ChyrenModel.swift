@@ -1393,7 +1393,7 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
     }
 
     func refreshMicrophonePermissionStatus() {
-        microphonePermission = AVAudioSession.sharedInstance().recordPermission
+        microphonePermission = AVAudioApplication.shared.recordPermission
     }
 
     func requestMicrophoneAccess() async -> Bool {

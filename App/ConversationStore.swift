@@ -61,7 +61,7 @@ final class ConversationStore: ObservableObject {
         let item = LocalConversation()
         conversations.insert(item, at: 0)
         try? fileStore.saveString(item.id, forKey: activeKey)
-        persist()
+        _ = persist()
         return item.id
     }
 
@@ -103,7 +103,7 @@ final class ConversationStore: ObservableObject {
                 fileStore.removeData(forKey: activeKey)
             }
         }
-        persist()
+        _ = persist()
     }
 
     @discardableResult
