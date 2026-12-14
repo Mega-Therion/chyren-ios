@@ -47,7 +47,7 @@ final class ChyrenUITests: XCTestCase {
         let memoryToggle = app.switches["local-memory-toggle"]
         XCTAssertTrue(memoryToggle.waitForExistence(timeout: 5))
         if (memoryToggle.value as? String) != "1" {
-            memoryToggle.tap()
+            memoryToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         let enabledPredicate = NSPredicate(format: "value == %@", "1")
         expectation(for: enabledPredicate, evaluatedWith: memoryToggle)
