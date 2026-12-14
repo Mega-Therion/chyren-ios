@@ -62,3 +62,12 @@ A gate is NO-GO when evidence is absent, the required exact-head CI run is red/s
 - docs/RELEASE_CHECKLIST.md, docs/BRANCH_PROTECTION.md and this plan.
 
 No TestFlight build/upload or App Store submission has been performed by this plan.
+
+
+## Additional gateway repository-integrity finding (separate from the mobile gateway fix)
+
+A scan of gateway main at `6d296ce9149e2532cb9b88c53c48e098a60660fd` found the MCP route conflict repaired in PR #400 plus **17 additional source-code files** with committed merge-marker blocks, and one synthesis Markdown document. The two parent trees of the merge commit (`c4670e33a250cdf66b98a436bee7d680a76299a8` and `72ad48e9e9eb94080e72fbdccbbb1f83324bd398`) contain clean versions of the affected files. The non-route source conflicts are not included in PR #400 because their alternatives differ in runtime behavior (for example, medulla-offline fallback, voice runtime API, terminal transcript flow, and UI rendering); they require a separately tested merge-resolution PR rather than a blanket side selection. Archived benchmark output also contains marker-like strings and is not treated as source code. This finding is separate from the route-only MCP/Vercel repair and should be tracked before declaring the whole Chyren repository conflict-clean.
+
+**Gateway CI state at this update:** PR #400 required security, Rust/Python/Lean, gAIng, and claim-gate jobs are still queued (not failed, not passed). Its Vercel Preview Comments check passed; the production smoke job was skipped. PR #399's corresponding workflow matrix is also queued. Do not merge either gateway PR until required workflows actually execute and pass.
+
+**iOS exact-head CI state at this update:** run [49191238752](https://github.com/Mega-Therion/chyren-ios/actions/runs/49191238752) for `512d341e4b3dc95f7b0410ac4d7500687bda62cc` has five successful checks (simulator build, portable core tests, dependency review, Stitch archive, secret scan); the UI + mock-gateway integration job is still running. It is not yet a 54-test green receipt.
