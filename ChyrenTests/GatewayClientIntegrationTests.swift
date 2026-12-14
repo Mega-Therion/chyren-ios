@@ -2,6 +2,7 @@ import XCTest
 import Foundation
 @testable import Chyren
 
+private struct StubHTTPResponse {
     let status: Int
     let body: Data
     let headers: [String: String]
