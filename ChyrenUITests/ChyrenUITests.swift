@@ -39,11 +39,15 @@ final class ChyrenUITests: XCTestCase {
     func testMemoryOptInThenOptOutPurgesSavedNote() {
         let app = launch()
         app.buttons["Open Chyren menu"].tap()
-        app.buttons["Privacy & Permissions"].tap()
+        XCTAssertTrue(app.navigationBars["Menu"].waitForExistence(timeout: 5))
+        let privacyMenuItem = app.buttons["Privacy & Permissions"]
+        XCTAssertTrue(privacyMenuItem.waitForExistence(timeout: 5))
+        privacyMenuItem.tap()
+        XCTAssertTrue(app.navigationBars["Privacy & Permissions"].waitForExistence(timeout: 5))
         let memoryToggle = app.switches["local-memory-toggle"]
         XCTAssertTrue(memoryToggle.waitForExistence(timeout: 5))
         if (memoryToggle.value as? String) != "1" {
-            memoryToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            memoryToggle.tap()
         }
         let enabledPredicate = NSPredicate(format: "value == %@", "1")
         expectation(for: enabledPredicate, evaluatedWith: memoryToggle)
@@ -51,8 +55,13 @@ final class ChyrenUITests: XCTestCase {
         XCTAssertEqual(memoryToggle.value as? String, "1")
 
         app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Open Chyren menu"].waitForExistence(timeout: 5))
         app.buttons["Open Chyren menu"].tap()
-        app.buttons["Memory & Ledger"].tap()
+        XCTAssertTrue(app.navigationBars["Menu"].waitForExistence(timeout: 5))
+        let memoryMenuItem = app.buttons["Memory & Ledger"]
+        XCTAssertTrue(memoryMenuItem.waitForExistence(timeout: 5))
+        memoryMenuItem.tap()
+        XCTAssertTrue(app.navigationBars["Memory & Ledger"].waitForExistence(timeout: 5))
         let add = app.buttons["Add a memory note"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
@@ -65,15 +74,21 @@ final class ChyrenUITests: XCTestCase {
         editor.tap()
         editor.typeText("This test note must be purged when memory is disabled.")
         app.buttons["Save"].tap()
+        XCTAssertTrue(app.navigationBars["Memory & Ledger"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Round six purge fixture"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
 
+        XCTAssertTrue(app.buttons["Open Chyren menu"].waitForExistence(timeout: 5))
         app.buttons["Open Chyren menu"].tap()
-        app.buttons["Privacy & Permissions"].tap()
+        XCTAssertTrue(app.navigationBars["Menu"].waitForExistence(timeout: 5))
+        let privacyMenuItemAfterSave = app.buttons["Privacy & Permissions"]
+        XCTAssertTrue(privacyMenuItemAfterSave.waitForExistence(timeout: 5))
+        privacyMenuItemAfterSave.tap()
+        XCTAssertTrue(app.navigationBars["Privacy & Permissions"].waitForExistence(timeout: 5))
         let disable = app.switches["local-memory-toggle"]
         XCTAssertTrue(disable.waitForExistence(timeout: 5))
         if (disable.value as? String) == "1" {
-            disable.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            disable.tap()
         }
         let disabledPredicate = NSPredicate(format: "value == %@", "0")
         expectation(for: disabledPredicate, evaluatedWith: disable)
@@ -112,10 +127,16 @@ final class ChyrenUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "blocked locally")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Send message"].isEnabled)
-        XCTAssertEqual(app.buttons["Done"].exists, true)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
-        app.buttons["Open Chyren menu"].tap()
-        app.buttons["Privacy & Permissions"].tap()
+        let rootMenuButton = app.buttons["Open Chyren menu"]
+        XCTAssertTrue(rootMenuButton.waitForExistence(timeout: 8))
+        rootMenuButton.tap()
+        XCTAssertTrue(app.navigationBars["Menu"].waitForExistence(timeout: 8))
+        let privacyMenuItem = app.buttons["Privacy & Permissions"]
+        XCTAssertTrue(privacyMenuItem.waitForExistence(timeout: 5))
+        privacyMenuItem.tap()
+        XCTAssertTrue(app.navigationBars["Privacy & Permissions"].waitForExistence(timeout: 8))
         let reportCount = app.descendants(matching: .any).matching(identifier: "pending-report-count").firstMatch
         let blockCount = app.descendants(matching: .any).matching(identifier: "local-block-count").firstMatch
         XCTAssertTrue(reportCount.waitForExistence(timeout: 10))
