@@ -1189,16 +1189,21 @@ final class ChyrenModel: NSObject, ObservableObject, AVAudioPlayerDelegate, AVAu
         guard LocalMemoryConsentPolicy.apply(newValue: enabled, deleteExisting: { memoryStore.deleteAll() }) else {
             memoryEnabled = false
             UserDefaults.standard.set(false, forKey: "chyren.memory.enabled")
-            errorMessage = "Memory is off for new saves, but Chyren could not verify deletion of the existing protected memory file. Retry or use Delete ALL local Chyren data."
-            captionText = "Memory deletion is incomplete."
+            DispatchQueue.main.async {
+                self.errorMessage = "Memory is off for new saves, but Chyren could not verify deletion of the existing protected memory file. Retry or use Delete ALL local Chyren data."
+                self.captionText = "Memory deletion is incomplete."
+            }
             return
         }
         memoryEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "chyren.memory.enabled")
-        errorMessage = nil
-        captionText = enabled
+        let confirmation = enabled
             ? "Local memory is on. Only notes you explicitly save will be stored on this iPhone."
             : "Local memory is off. All saved memory entries were deleted from this iPhone."
+        DispatchQueue.main.async {
+            self.errorMessage = nil
+            self.captionText = confirmation
+        }
     }
 
     func saveLastAssistantToMemory() {

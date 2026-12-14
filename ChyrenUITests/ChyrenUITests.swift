@@ -14,6 +14,31 @@ final class ChyrenUITests: XCTestCase {
         return app.descendants(matching: .any).matching(predicate).firstMatch
     }
 
+    /// Taps a switch until its accessibility value reaches `target`, trying the
+    /// control's center first and then row-area points around it. The Form row
+    /// toggles the switch natively, so a tap beside the control is still a real
+    /// user path. Still fails the test if no tap flips the value.
+    private func flipSwitch(_ element: XCUIElement, in app: XCUIApplication, to target: String, timeout: TimeInterval = 8) {
+        let frame = element.frame
+        var points = [
+            CGPoint(x: frame.midX, y: frame.midY),
+            CGPoint(x: frame.midX - frame.width * 0.75, y: frame.midY),
+            CGPoint(x: frame.maxX - 30, y: frame.midY),
+            CGPoint(x: frame.minX - 30, y: frame.midY)
+        ]
+        points = points.filter { $0.x > 0 && $0.y > 0 }
+        let base = element.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let deadline = Date().addingTimeInterval(timeout)
+        var attempt = 0
+        while Date() < deadline {
+            if (element.value as? String) == target { return }
+            let point = points[attempt % points.count]
+            base.withOffset(CGVector(dx: point.x - frame.minX, dy: point.y - frame.minY)).tap()
+            attempt += 1
+            RunLoop.current.run(until: Date().addingTimeInterval(0.7))
+        }
+    }
+
     func testLaunchIsAvatarFirstAndPrimaryControlsAreAccessible() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Chyren"].waitForExistence(timeout: 10))
@@ -46,12 +71,7 @@ final class ChyrenUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Privacy & Permissions"].waitForExistence(timeout: 5))
         let memoryToggle = app.switches["local-memory-toggle"]
         XCTAssertTrue(memoryToggle.waitForExistence(timeout: 5))
-        if (memoryToggle.value as? String) != "1" {
-            memoryToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
-        let enabledPredicate = NSPredicate(format: "value == %@", "1")
-        expectation(for: enabledPredicate, evaluatedWith: memoryToggle)
-        waitForExpectations(timeout: 8)
+        flipSwitch(memoryToggle, in: app, to: "1")
         XCTAssertEqual(memoryToggle.value as? String, "1")
 
         app.buttons["Done"].tap()
@@ -87,12 +107,7 @@ final class ChyrenUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Privacy & Permissions"].waitForExistence(timeout: 5))
         let disable = app.switches["local-memory-toggle"]
         XCTAssertTrue(disable.waitForExistence(timeout: 5))
-        if (disable.value as? String) == "1" {
-            disable.tap()
-        }
-        let disabledPredicate = NSPredicate(format: "value == %@", "0")
-        expectation(for: disabledPredicate, evaluatedWith: disable)
-        waitForExpectations(timeout: 8)
+        flipSwitch(disable, in: app, to: "0")
         XCTAssertEqual(disable.value as? String, "0")
         let entryCount = app.descendants(matching: .any).matching(identifier: "memory-entry-count").firstMatch
         XCTAssertTrue(entryCount.waitForExistence(timeout: 5))
