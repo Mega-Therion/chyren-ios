@@ -1,0 +1,57 @@
+name: Publish public support pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+concurrency:
+  group: chyren-public-pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    name: Validate and deploy static pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate static support pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Parser(HTMLParser):
+              pass
+
+          for name in ("site/privacy/index.html", "site/support/index.html"):
+              text = Path(name).read_text(encoding="utf-8")
+              Parser().feed(text)
+              if "REPLACE_ME" in text:
+                  raise SystemExit(f"{name}: placeholder contact remains")
+              if "<script" in text.lower():
+                  raise SystemExit(f"{name}: unexpected script tag")
+              if "http://" in text:
+                  raise SystemExit(f"{name}: insecure URL")
+          print("static pages validated")
+          PY
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

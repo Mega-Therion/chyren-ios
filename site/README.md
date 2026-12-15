@@ -8,12 +8,12 @@ external requests, and no tracking — safe to host anywhere static.
 
 ## Owner inputs before hosting (blocked-on-RY approval)
 
-Each page has exactly two `<!-- PUBLISHER_CONTACT -->` …
-`<!-- /PUBLISHER_CONTACT -->` marked regions:
+The support page has one `<!-- PUBLISHER_CONTACT -->` …
+`<!-- /PUBLISHER_CONTACT -->` marked region. The privacy page deliberately
+points to the support page instead of republishing the same address:
 
-1. **Contact address** — replace `REPLACE_ME` in `support/index.html` with
-   the real monitored email (e.g. a `support@` mailbox Ryan controls), and
-   mirror the same pointer in `privacy/index.html`.
+1. **Contact address** — owner-approved public monitored contact in
+   `support/index.html`.
 2. **Effective date** — confirm or update in `privacy/index.html`.
 
 After the swap, both pages are final; do not re-edit content without
@@ -22,8 +22,10 @@ client's actual data flows.
 
 ## Hosting options (pick one, all free)
 
-- **GitHub Pages** on this repo: Settings → Pages → Deploy from branch →
-  `main` / `/site`. URLs become
+- **GitHub Pages** on this repo through `.github/workflows/pages.yml`.
+  Branch publishing cannot use `/site` (GitHub branch sources only allow
+  `/` or `/docs`), so the workflow uploads `site/` as a Pages artifact.
+  Settings → Pages → Source must be **GitHub Actions**. URLs become
   `https://<owner>.github.io/chyren-ios/privacy/` etc.
 - **Vercel/Netlify**: import the repo, set root to `site/` (or add a
   `vercel.json`/`netlify.toml` with `publish_directory = "site"`).
