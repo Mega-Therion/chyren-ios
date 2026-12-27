@@ -27,7 +27,7 @@ permissions:
 jobs:
   archive:
     name: Validate signing, archive and export
-    runs-on: macos-15
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 45
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
