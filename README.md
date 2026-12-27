@@ -1,3 +1,10 @@
+<!-- implementation-plate: BLK-4312 -->
+> **Implementation Plate — Chyren Native iOS Client (`Mega-Therion/chyren-ios`)**
+> - **Implements:** Native SwiftUI avatar-first iOS client (`App/`, `Features/`, `Sources/`, `Tests/`) and static privacy/support pages (`site/`).
+> - **Belongs to:** Chyren sovereign runtime ecosystem (mobile client implementation consuming the Chyren mobile gateway).
+> - **Wiring Seam:** Connects to a reachable Chyren mobile gateway via pairing code (`CHYREN_GATEWAY_URL`, see `.env.example`); portable Swift core tested via `swift test`, iOS build via `xcodebuild`, static support pages validated by `.github/workflows/pages.yml`.
+> - **Status:** Active (`site/` static pages validated; iOS simulator & UI tests run on `[self-hosted, macOS]` runner).
+> - **Hero:** Intentionally omitted — native iOS app & static legal/support pages (per BLK-4312).
 # Chyren for iOS
 
 A native SwiftUI, avatar-first client for the existing Chyren gateway. The app uses the locked canonical portrait/video assets, a full-screen portrait experience, push-to-talk voice input, local Whisper transcription through the gateway, Chyren chat, and Kokoro `af_heart` speech output with a synchronized, duration-proportional phoneme timeline.

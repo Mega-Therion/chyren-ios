@@ -27,6 +27,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Guard against GitHub-hosted runners ($0 billing protection)
+        run: |
+          if grep -rnE 'runs-on:\s*(ubuntu-|macos-|windows-)' .github/workflows/; then
+            echo "ERROR: Hosted runner label detected" >&2
+            exit 1
+          fi
       - name: Validate static support pages
         shell: bash
         run: |
